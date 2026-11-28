@@ -1,15 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { Activity, ActivityFormData, TerrainType, WorkoutType, RunFeeling } from '../../types/activity';
+import { RunningShoe } from '../../types/gear';
 import { WORKOUT_TYPES } from '../../utils/constants';
 import { calculatePaceSeconds, calculateSpeedKmh, formatPaceFromSeconds } from '../../utils/formatters';
 import { Modal } from '../common/Modal';
-import { Timer, Zap, Heart, Compass, Smile, Gauge } from 'lucide-react';
+import { Timer, Zap, Heart, Compass, Smile, Gauge, Tag } from 'lucide-react';
 
 interface ActivityFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (data: Omit<Activity, 'id' | 'createdAt' | 'updatedAt'>) => Promise<any>;
   editingActivity?: Activity | null;
+  shoes?: RunningShoe[];
+  defaultShoeId?: string;
 }
 
 export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
@@ -17,6 +20,8 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
   onClose,
   onSave,
   editingActivity,
+  shoes = [],
+  defaultShoeId = '',
 }) => {
   const [formData, setFormData] = useState<ActivityFormData>({
     date: new Date().toISOString().slice(0, 16),
@@ -31,6 +36,7 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
     cadence: '',
     terrain: 'road',
     feeling: 'good',
+    shoeId: defaultShoeId,
     notes: '',
   });
 
@@ -66,6 +72,7 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
         cadence: editingActivity.cadence ? editingActivity.cadence.toString() : '',
         terrain: editingActivity.terrain || 'road',
         feeling: editingActivity.feeling || 'good',
+        shoeId: editingActivity.shoeId || '',
         notes: editingActivity.notes || '',
       });
     } else {
@@ -91,11 +98,12 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
         cadence: '172',
         terrain: 'road',
         feeling: 'good',
+        shoeId: defaultShoeId,
         notes: '',
       });
     }
     setError(null);
-  }, [editingActivity, isOpen]);
+  }, [editingActivity, isOpen, defaultShoeId]);
 
   // Live Pace & Speed Calculation
   const distNum = parseFloat(formData.distanceKm) || 0;
@@ -156,6 +164,7 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
         cadence: formData.cadence ? parseInt(formData.cadence, 10) : undefined,
         terrain: formData.terrain,
         feeling: formData.feeling,
+        shoeId: formData.shoeId || undefined,
         notes: formData.notes.trim() || undefined,
       };
 
@@ -291,6 +300,26 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
           </div>
         </div>
 
+        {/* Shoe Gear Selector */}
+        <div>
+          <label className="block text-xs font-semibold text-zinc-300 mb-1 flex items-center gap-1.5">
+            <Tag className="w-3.5 h-3.5 text-[#CCFF00]" />
+            Running Shoes / Gear
+          </label>
+          <select
+            value={formData.shoeId}
+            onChange={(e) => setFormData({ ...formData, shoeId: e.target.value })}
+            className="w-full bg-[#181D26] border border-zinc-700/80 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-[#CCFF00]"
+          >
+            <option value="">No shoe selected</option>
+            {shoes.map((shoe) => (
+              <option key={shoe.id} value={shoe.id}>
+                {shoe.name} ({shoe.brand}) — {shoe.currentMileageKm} km
+              </option>
+            ))}
+          </select>
+        </div>
+
         {/* Effort RPE Slider */}
         <div className="p-3 bg-[#181D26]/70 border border-zinc-800 rounded-xl space-y-1.5">
           <div className="flex items-center justify-between">
@@ -406,7 +435,7 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
           </label>
           <textarea
             rows={2}
-            placeholder="Weather, nutrition, pacing strategy, shoe model..."
+            placeholder="Weather, nutrition, pacing strategy, course notes..."
             value={formData.notes}
             onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
             className="w-full bg-[#181D26] border border-zinc-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#CCFF00] resize-none"

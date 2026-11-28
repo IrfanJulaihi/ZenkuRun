@@ -1,11 +1,12 @@
 /**
- * Local Storage Persistence Layer with Supabase-ready signature
+ * Local Storage Persistence Layer with Supabase & Cloudflare D1 ready signatures
  */
 
 const STORAGE_KEYS = {
   ACTIVITIES: 'zenkurun_activities_v1',
   RECOVERY: 'zenkurun_recovery_v1',
   WEEKLY_PLAN: 'zenkurun_weekly_plan_v1',
+  SHOES: 'zenkurun_shoes_v1',
   USER_PROFILE: 'zenkurun_profile_v1',
   GOAL_SETTINGS: 'zenkurun_goal_v1',
 };
@@ -50,6 +51,7 @@ export const storage = {
     const data = {
       activities: storage.get(STORAGE_KEYS.ACTIVITIES, []),
       recovery: storage.get(STORAGE_KEYS.RECOVERY, []),
+      shoes: storage.get(STORAGE_KEYS.SHOES, []),
       weeklyPlan: storage.get(STORAGE_KEYS.WEEKLY_PLAN, null),
       goalSettings: storage.get(STORAGE_KEYS.GOAL_SETTINGS, null),
       exportedAt: new Date().toISOString(),
@@ -66,6 +68,9 @@ export const storage = {
       }
       if (Array.isArray(parsed.recovery)) {
         storage.set(STORAGE_KEYS.RECOVERY, parsed.recovery);
+      }
+      if (Array.isArray(parsed.shoes)) {
+        storage.set(STORAGE_KEYS.SHOES, parsed.shoes);
       }
       if (parsed.weeklyPlan) {
         storage.set(STORAGE_KEYS.WEEKLY_PLAN, parsed.weeklyPlan);

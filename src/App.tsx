@@ -3,6 +3,7 @@ import { useActivities } from './hooks/useActivities';
 import { useRecovery } from './hooks/useRecovery';
 import { usePlanner } from './hooks/usePlanner';
 import { useGoalTracker } from './hooks/useGoalTracker';
+import { useShoes } from './hooks/useShoes';
 import { generateAdaptiveRecommendation } from './services/coachEngine';
 import type { Activity } from './types/activity';
 import { Header } from './components/common/Header';
@@ -14,9 +15,10 @@ import { RecoveryCheckInView } from './components/recovery/RecoveryCheckInView';
 import { WeeklyPlannerView } from './components/planner/WeeklyPlannerView';
 import { HalfMarathonGoalView } from './components/goal/HalfMarathonGoalView';
 import { CoachRecommendationsView } from './components/coach/CoachRecommendationsView';
+import { GearShoesView } from './components/gear/GearShoesView';
 import { Modal } from './components/common/Modal';
 import { storage } from './services/storage';
-import { Database, Download, Upload, ShieldCheck } from 'lucide-react';
+import { Database, Download, Upload, ShieldCheck, Cloud, Server } from 'lucide-react';
 import { SUPABASE_SQL_SCHEMA } from './services/supabaseClient';
 
 export default function App() {
@@ -24,9 +26,10 @@ export default function App() {
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
   const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
   const [isDataModalOpen, setIsDataModalOpen] = useState(false);
+  const [dbTab, setDbTab] = useState<'d1' | 'supabase'>('d1');
   const [importStatus, setImportStatus] = useState<string | null>(null);
 
-  // Core Hooks
+  // Core Activity Tracking Hook
   const {
     activities,
     filteredActivities,
@@ -39,6 +42,19 @@ export default function App() {
     reload: reloadActivities,
   } = useActivities();
 
+  // Running Shoe Gear Hook (Mileage auto-calculated from logged runs)
+  const {
+    shoes,
+    defaultShoe,
+    addShoe,
+    updateShoe,
+    toggleRetireShoe,
+    setDefaultShoe,
+    deleteShoe,
+    reload: reloadShoes,
+  } = useShoes(activities);
+
+  // Recovery & Soreness Hook
   const {
     checkIns,
     todayCheckIn,
@@ -48,6 +64,7 @@ export default function App() {
     reload: reloadRecovery,
   } = useRecovery();
 
+  // Weekly Planner Hook
   const {
     plan,
     toggleComplete,
@@ -55,6 +72,7 @@ export default function App() {
     resetPreset,
   } = usePlanner();
 
+  // 1:50 Half Marathon Goal Tracker Hook
   const {
     goalStatus,
     targetRaceDate,
@@ -83,6 +101,12 @@ export default function App() {
     } else {
       await addActivity(data);
     }
+    await reloadShoes();
+  };
+
+  const handleDeleteActivity = async (id: string) => {
+    await deleteActivity(id);
+    await reloadShoes();
   };
 
   // Export / Backup handler
@@ -110,6 +134,7 @@ export default function App() {
         setImportStatus('Backup successfully restored! Refreshing...');
         await reloadActivities();
         await reloadRecovery();
+        await reloadShoes();
         setTimeout(() => {
           setImportStatus(null);
           setIsDataModalOpen(false);
@@ -142,9 +167,11 @@ export default function App() {
             coachRecommendation={coachRecommendation}
             goalStatus={goalStatus}
             recentActivities={activities}
+            shoes={shoes}
+            defaultShoe={defaultShoe}
             onOpenLogModal={handleOpenNewLog}
             onEditActivity={handleEditActivity}
-            onDeleteActivity={deleteActivity}
+            onDeleteActivity={handleDeleteActivity}
             onNavigateTab={setActiveTab}
           />
         )}
@@ -152,9 +179,10 @@ export default function App() {
         {activeTab === 'activities' && (
           <ActivityListView
             activities={filteredActivities}
+            shoes={shoes}
             onOpenLogModal={handleOpenNewLog}
             onEditActivity={handleEditActivity}
-            onDeleteActivity={deleteActivity}
+            onDeleteActivity={handleDeleteActivity}
             filterType={filter.workoutType || 'all'}
             onFilterTypeChange={(type) => setFilter({ ...filter, workoutType: type })}
             searchQuery={filter.searchQuery || ''}
@@ -200,7 +228,18 @@ export default function App() {
           />
         )}
 
-        {/* Footer info & Supabase Readiness */}
+        {activeTab === 'gear' && (
+          <GearShoesView
+            shoes={shoes}
+            onAddShoe={addShoe}
+            onUpdateShoe={updateShoe}
+            onToggleRetireShoe={toggleRetireShoe}
+            onSetDefaultShoe={setDefaultShoe}
+            onDeleteShoe={deleteShoe}
+          />
+        )}
+
+        {/* Footer info & Cloudflare D1 / Supabase Readiness */}
         <footer className="mt-16 pt-6 border-t border-zinc-900 flex flex-col sm:flex-row items-center justify-between text-xs text-zinc-400 gap-3">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#CCFF00]" />
@@ -212,8 +251,8 @@ export default function App() {
               onClick={() => setIsDataModalOpen(true)}
               className="text-xs text-zinc-400 hover:text-[#CCFF00] flex items-center gap-1.5 transition"
             >
-              <Database className="w-3.5 h-3.5" />
-              <span>Storage & Supabase Ready</span>
+              <Database className="w-3.5 h-3.5 text-[#CCFF00]" />
+              <span>Cloudflare D1 & Supabase Ready</span>
             </button>
           </div>
         </footer>
@@ -225,15 +264,17 @@ export default function App() {
         onClose={() => setIsLogModalOpen(false)}
         onSave={handleSaveActivity}
         editingActivity={editingActivity}
+        shoes={shoes}
+        defaultShoeId={defaultShoe?.id || ''}
       />
 
-      {/* Supabase & Data Management Modal */}
+      {/* Cloudflare D1 & Supabase Setup Modal */}
       {isDataModalOpen && (
         <Modal
           isOpen={true}
           onClose={() => setIsDataModalOpen(false)}
-          title="Data Architecture & Supabase Readiness"
-          subtitle="Local storage V1 with clean PostgreSQL/Supabase schema."
+          title="Cloudflare D1 & Cloud Architecture"
+          subtitle="Local storage active with seamless Cloudflare D1 and Supabase support."
           maxWidth="max-w-xl"
         >
           <div className="space-y-4 text-xs">
@@ -249,7 +290,7 @@ export default function App() {
                 <span>Zero Fake Data Policy</span>
               </div>
               <p className="text-zinc-400 leading-relaxed">
-                ZenkuRun begins with clean, unpolluted local storage. Every kilometer, heart rate zone, and recovery check-in reflects your authentic training.
+                ZenkuRun operates on 100% authentic runner logs. Your shoe mileage is calculated directly from your logged activities and initial shoe mileage.
               </p>
             </div>
 
@@ -280,14 +321,54 @@ export default function App() {
               </div>
             </div>
 
-            {/* Supabase Schema Viewer */}
-            <div className="space-y-2">
-              <span className="text-zinc-300 font-bold uppercase tracking-wider block">
-                Supabase Migration SQL Ready
-              </span>
-              <pre className="bg-[#090B0E] p-3 rounded-xl border border-zinc-800 text-[11px] font-mono text-zinc-400 max-h-48 overflow-y-auto leading-relaxed select-all">
-                {SUPABASE_SQL_SCHEMA}
-              </pre>
+            {/* Cloud Database Setup Selector */}
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center gap-2 border-b border-zinc-800 pb-2">
+                <button
+                  onClick={() => setDbTab('d1')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold transition ${
+                    dbTab === 'd1'
+                      ? 'bg-[#CCFF00] text-black'
+                      : 'text-zinc-400 hover:text-white bg-zinc-800/60'
+                  }`}
+                >
+                  <Cloud className="w-3.5 h-3.5" />
+                  <span>Cloudflare D1 (Free)</span>
+                </button>
+                <button
+                  onClick={() => setDbTab('supabase')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold transition ${
+                    dbTab === 'supabase'
+                      ? 'bg-[#CCFF00] text-black'
+                      : 'text-zinc-400 hover:text-white bg-zinc-800/60'
+                  }`}
+                >
+                  <Server className="w-3.5 h-3.5" />
+                  <span>Supabase (PostgreSQL)</span>
+                </button>
+              </div>
+
+              {dbTab === 'd1' ? (
+                <div className="space-y-2">
+                  <p className="text-zinc-300">
+                    Execute this in your terminal to initialize your free Cloudflare D1 database:
+                  </p>
+                  <pre className="bg-[#090B0E] p-3 rounded-xl border border-zinc-800 text-[11px] font-mono text-zinc-300 select-all">
+                    npx wrangler d1 create zenkurun-db{'\n'}
+                    npx wrangler d1 execute zenkurun-db --file=./d1-schema.sql
+                  </pre>
+                  <p className="text-[11px] text-zinc-400">
+                    Schema file is saved at <strong className="text-white">d1-schema.sql</strong> and bound in <strong className="text-white">wrangler.toml</strong>.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-zinc-300">Run this in your Supabase SQL editor:</p>
+                  <pre className="bg-[#090B0E] p-3 rounded-xl border border-zinc-800 text-[11px] font-mono text-zinc-400 max-h-48 overflow-y-auto leading-relaxed select-all">
+                    {SUPABASE_SQL_SCHEMA}
+                  </pre>
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end pt-2">

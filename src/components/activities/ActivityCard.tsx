@@ -1,5 +1,6 @@
 import React from 'react';
 import { Activity } from '../../types/activity';
+import { RunningShoe } from '../../types/gear';
 import { WORKOUT_TYPES } from '../../utils/constants';
 import {
   formatActivityDate,
@@ -7,23 +8,27 @@ import {
   formatDurationHuman,
   formatPace,
 } from '../../utils/formatters';
-import { Heart, Timer, Zap, Edit2, Trash2, Gauge, Compass } from 'lucide-react';
+import { Heart, Timer, Zap, Edit2, Trash2, Gauge, Compass, Tag } from 'lucide-react';
 
 interface ActivityCardProps {
   activity: Activity;
   onEdit: (activity: Activity) => void;
   onDelete: (id: string) => void;
+  shoes?: RunningShoe[];
 }
 
 export const ActivityCard: React.FC<ActivityCardProps> = ({
   activity,
   onEdit,
   onDelete,
+  shoes = [],
 }) => {
   const typeInfo = WORKOUT_TYPES[activity.workoutType] || WORKOUT_TYPES.easy;
   const pace = formatPace(activity.distanceKm, activity.durationSeconds);
   const duration = formatDurationHuman(activity.durationSeconds);
   const dateFormatted = formatActivityDate(activity.date);
+
+  const shoeUsed = activity.shoeId ? shoes.find((s) => s.id === activity.shoeId) : null;
 
   return (
     <div className="bg-[#12151B] border border-zinc-800/80 rounded-2xl p-4 sm:p-5 shadow-lg hover:border-zinc-700/80 transition group relative">
@@ -39,6 +44,12 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
             <span className="text-[10px] text-zinc-400 capitalize flex items-center gap-1 bg-zinc-800/60 px-2 py-0.5 rounded-md">
               <Compass className="w-3 h-3 text-zinc-400" />
               {activity.terrain}
+            </span>
+          )}
+          {shoeUsed && (
+            <span className="text-[10px] text-zinc-300 font-semibold flex items-center gap-1 bg-[#CCFF00]/10 border border-[#CCFF00]/30 text-[#CCFF00] px-2 py-0.5 rounded-md">
+              <Tag className="w-3 h-3" />
+              {shoeUsed.name}
             </span>
           )}
           {activity.effort && (

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Activity } from '../../types/activity';
+import { RunningShoe } from '../../types/gear';
 import { RecoveryCheckIn } from '../../types/recovery';
 import { WeeklyStats } from '../../utils/calculations';
 import { CoachingRecommendation } from '../../services/coachEngine';
@@ -9,13 +10,12 @@ import { ActivityCard } from '../activities/ActivityCard';
 import {
   Flame,
   Timer,
-  Zap,
   ArrowRight,
   Plus,
   BatteryCharging,
   Trophy,
   Footprints,
-  Calendar,
+  Tag,
 } from 'lucide-react';
 import { NavTab } from '../common/Navigation';
 
@@ -25,6 +25,8 @@ interface DashboardViewProps {
   coachRecommendation: CoachingRecommendation;
   goalStatus: HalfMarathonGoal;
   recentActivities: Activity[];
+  shoes?: RunningShoe[];
+  defaultShoe?: RunningShoe | null;
   onOpenLogModal: () => void;
   onEditActivity: (activity: Activity) => void;
   onDeleteActivity: (id: string) => void;
@@ -37,6 +39,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   coachRecommendation,
   goalStatus,
   recentActivities,
+  shoes = [],
+  defaultShoe,
   onOpenLogModal,
   onEditActivity,
   onDeleteActivity,
@@ -82,7 +86,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </button>
       </div>
 
-      {/* Core Weekly Metrics Grid (Requirement #1) */}
+      {/* Core Weekly Metrics Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {/* Metric 1: Weekly Mileage */}
         <div className="bg-[#12151B] border border-zinc-800 rounded-2xl p-4 shadow-lg">
@@ -197,6 +201,35 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
+      {/* Shoe Rotation Snapshot */}
+      {defaultShoe && (
+        <div className="bg-[#12151B] border border-zinc-800 rounded-2xl p-4 sm:p-5 shadow-xl flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-zinc-800 flex items-center justify-center text-[#CCFF00]">
+              <Tag className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                Default Running Shoe
+              </span>
+              <h4 className="text-sm font-bold text-white">
+                {defaultShoe.name} ({defaultShoe.brand})
+              </h4>
+              <span className="text-xs font-mono text-zinc-300">
+                {defaultShoe.currentMileageKm} / {defaultShoe.maxMileageKm} km logged
+              </span>
+            </div>
+          </div>
+          <button
+            onClick={() => onNavigateTab('gear')}
+            className="text-xs text-zinc-400 hover:text-white flex items-center gap-1 font-semibold"
+          >
+            <span>Manage Gear</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Half-Marathon 1:50 Goal Quick Tracker */}
       <div className="bg-[#12151B] border border-zinc-800 rounded-2xl p-5 shadow-xl">
         <div className="flex items-center justify-between mb-3">
@@ -264,7 +297,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             <h4 className="text-sm font-bold text-white mb-1">No activities logged yet</h4>
             <p className="text-xs text-zinc-400 max-w-sm mx-auto mb-4">
-              Hit "Log Run" to record your actual distance, duration and heart rate. Real data fuels your personalized 1:50 coaching.
+              Hit "Log Run" to record your actual distance, duration, shoe, and heart rate. Real data fuels your personalized 1:50 coaching.
             </p>
             <button
               onClick={onOpenLogModal}
@@ -280,6 +313,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <ActivityCard
                 key={activity.id}
                 activity={activity}
+                shoes={shoes}
                 onEdit={onEditActivity}
                 onDelete={onDeleteActivity}
               />

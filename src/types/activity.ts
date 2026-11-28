@@ -23,6 +23,7 @@ export interface Activity {
   cadence?: number; // steps per minute
   terrain?: TerrainType;
   feeling?: RunFeeling;
+  shoeId?: string; // ID of running shoe used
   notes?: string;
   createdAt: string;
   updatedAt: string;
@@ -41,6 +42,7 @@ export interface ActivityFormData {
   cadence: string;
   terrain: TerrainType;
   feeling: RunFeeling;
+  shoeId: string;
   notes: string;
 }
 

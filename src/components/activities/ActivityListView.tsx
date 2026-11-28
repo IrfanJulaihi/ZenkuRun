@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Activity, WorkoutType } from '../../types/activity';
+import { RunningShoe } from '../../types/gear';
 import { ActivityCard } from './ActivityCard';
 import { WORKOUT_TYPES } from '../../utils/constants';
 import { Search, Plus, Footprints } from 'lucide-react';
 
 interface ActivityListViewProps {
   activities: Activity[];
+  shoes?: RunningShoe[];
   onOpenLogModal: () => void;
   onEditActivity: (activity: Activity) => void;
   onDeleteActivity: (id: string) => void;
@@ -19,6 +21,7 @@ interface ActivityListViewProps {
 
 export const ActivityListView: React.FC<ActivityListViewProps> = ({
   activities,
+  shoes = [],
   onOpenLogModal,
   onEditActivity,
   onDeleteActivity,
@@ -145,6 +148,7 @@ export const ActivityListView: React.FC<ActivityListViewProps> = ({
             <ActivityCard
               key={act.id}
               activity={act}
+              shoes={shoes}
               onEdit={onEditActivity}
               onDelete={confirmDelete}
             />
