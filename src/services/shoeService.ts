@@ -48,6 +48,7 @@ export const shoeService = {
       purchaseDate: input.purchaseDate || undefined,
       isDefault: input.isDefault,
       isRetired: false,
+      imageUrl: input.imageUrl || undefined,
       notes: input.notes.trim() || undefined,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),

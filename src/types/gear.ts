@@ -8,6 +8,7 @@ export interface RunningShoe {
   purchaseDate?: string;
   isDefault: boolean;
   isRetired: boolean;
+  imageUrl?: string; // custom uploaded photo or preset 3D model image
   notes?: string;
   createdAt: string;
   updatedAt: string;
@@ -20,5 +21,6 @@ export interface ShoeFormData {
   initialMileageKm: number;
   purchaseDate: string;
   isDefault: boolean;
+  imageUrl?: string;
   notes: string;
 }

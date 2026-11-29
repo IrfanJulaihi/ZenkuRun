@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { RunningShoe, ShoeFormData } from '../../types/gear';
-import { Plus, Tag, Trash2, CheckCircle2, RotateCcw, AlertTriangle } from 'lucide-react';
+import { Plus, Tag, Trash2, CheckCircle2, RotateCcw, AlertTriangle, Image as ImageIcon, Upload, Sparkles } from 'lucide-react';
 import { Modal } from '../common/Modal';
+import { Shoe3DViewer } from './Shoe3DViewer';
 
 interface GearShoesViewProps {
   shoes: RunningShoe[];
@@ -30,6 +31,7 @@ export const GearShoesView: React.FC<GearShoesViewProps> = ({
     initialMileageKm: 0,
     purchaseDate: new Date().toISOString().split('T')[0],
     isDefault: shoes.length === 0,
+    imageUrl: '',
     notes: '',
   });
 
@@ -50,6 +52,7 @@ export const GearShoesView: React.FC<GearShoesViewProps> = ({
       initialMileageKm: 0,
       purchaseDate: new Date().toISOString().split('T')[0],
       isDefault: shoes.length === 0,
+      imageUrl: '',
       notes: '',
     });
     setIsModalOpen(true);
@@ -64,9 +67,51 @@ export const GearShoesView: React.FC<GearShoesViewProps> = ({
       initialMileageKm: shoe.initialMileageKm,
       purchaseDate: shoe.purchaseDate || '',
       isDefault: shoe.isDefault,
+      imageUrl: shoe.imageUrl || '',
       notes: shoe.notes || '',
     });
     setIsModalOpen(true);
+  };
+
+  // Image Upload handler with client-side canvas compression
+  const handleImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        // Resize to maximum 600px width/height to keep storage compact
+        const maxDim = 600;
+        let width = img.width;
+        let height = img.height;
+
+        if (width > height) {
+          if (width > maxDim) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          }
+        } else {
+          if (height > maxDim) {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL('image/png');
+          setFormData((prev) => ({ ...prev, imageUrl: dataUrl }));
+        }
+      };
+      img.src = event.target?.result as string;
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -81,6 +126,7 @@ export const GearShoesView: React.FC<GearShoesViewProps> = ({
         initialMileageKm: formData.initialMileageKm,
         purchaseDate: formData.purchaseDate || undefined,
         isDefault: formData.isDefault,
+        imageUrl: formData.imageUrl || undefined,
         notes: formData.notes.trim() || undefined,
       });
     } else {
@@ -126,12 +172,18 @@ export const GearShoesView: React.FC<GearShoesViewProps> = ({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#CCFF00]/10 text-[#CCFF00] border border-[#CCFF00]/30 uppercase tracking-wider flex items-center gap-1">
+              <Sparkles className="w-3 h-3" />
+              Interactive 3D Gear Showcase
+            </span>
+          </div>
           <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight flex items-center gap-2">
             <Tag className="w-6 h-6 text-[#CCFF00]" />
-            Running Shoes & Gear
+            Running Shoes & Gear Rotation
           </h2>
           <p className="text-xs text-zinc-400">
-            Track shoe lifespans, calculate wear percentages, and prevent injury from worn-out outsoles.
+            Add shoe photos with 3D turntable rotation, track exact mileage accumulation, and monitor outsole life.
           </p>
         </div>
 
@@ -186,7 +238,7 @@ export const GearShoesView: React.FC<GearShoesViewProps> = ({
           </div>
           <h3 className="text-lg font-bold text-white mb-2">No shoes in this section</h3>
           <p className="text-xs text-zinc-400 max-w-sm mx-auto mb-6">
-            Add your daily trainer, race-day shoe, or trail shoes to automatically accumulate mileage from your runs!
+            Add your daily trainer or race-day shoes with pictures and watch them spin in 3D!
           </p>
           <button
             onClick={openAddModal}
@@ -208,8 +260,8 @@ export const GearShoesView: React.FC<GearShoesViewProps> = ({
             return (
               <div
                 key={shoe.id}
-                className={`bg-[#12151B] border rounded-2xl p-5 shadow-xl transition relative flex flex-col justify-between ${
-                  shoe.isDefault ? 'border-[#CCFF00]/40' : 'border-zinc-800 hover:border-zinc-700'
+                className={`bg-[#12151B] border rounded-2xl p-4 sm:p-5 shadow-xl transition relative flex flex-col justify-between ${
+                  shoe.isDefault ? 'border-[#CCFF00]/50 shadow-[#CCFF00]/5' : 'border-zinc-800 hover:border-zinc-700'
                 }`}
               >
                 <div>
@@ -237,7 +289,7 @@ export const GearShoesView: React.FC<GearShoesViewProps> = ({
                     <div className="flex items-center gap-1">
                       <button
                         onClick={() => openEditModal(shoe)}
-                        className="p-1.5 text-zinc-400 hover:text-white rounded-lg transition"
+                        className="px-2 py-1 text-xs text-zinc-400 hover:text-white rounded-lg transition"
                         title="Edit shoe"
                       >
                         Edit
@@ -252,8 +304,19 @@ export const GearShoesView: React.FC<GearShoesViewProps> = ({
                     </div>
                   </div>
 
+                  {/* 3D Rotating Interactive Viewer */}
+                  <div className="my-3">
+                    <Shoe3DViewer
+                      imageUrl={shoe.imageUrl}
+                      shoeName={shoe.name}
+                      brand={shoe.brand}
+                      wearPercentage={percentage}
+                      heightClass="h-44"
+                    />
+                  </div>
+
                   {/* Mileage Numbers */}
-                  <div className="flex items-baseline justify-between mt-3 mb-1">
+                  <div className="flex items-baseline justify-between mt-2 mb-1">
                     <span className="text-2xl font-black font-mono text-white">
                       {shoe.currentMileageKm.toFixed(1)}{' '}
                       <span className="text-xs font-normal text-zinc-400 font-sans">
@@ -326,9 +389,64 @@ export const GearShoesView: React.FC<GearShoesViewProps> = ({
           isOpen={true}
           onClose={() => setIsModalOpen(false)}
           title={editingShoe ? 'Edit Running Shoe' : 'Add Running Shoe'}
-          subtitle="Keep tabs on shoe durability, cushioning life and rotation."
+          subtitle="Add photos and customize your 3D rotating sneaker showcase."
         >
           <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Live 3D Preview inside Modal */}
+            <div>
+              <span className="text-xs font-semibold text-zinc-300 block mb-1.5">
+                3D Live Showcase Preview
+              </span>
+              <Shoe3DViewer
+                imageUrl={formData.imageUrl}
+                shoeName={formData.name || 'Running Shoe'}
+                brand={formData.brand}
+                wearPercentage={0}
+                heightClass="h-40"
+              />
+            </div>
+
+            {/* Photo Upload & URL Options */}
+            <div className="p-3 bg-[#181D26] border border-zinc-800 rounded-xl space-y-2">
+              <label className="block text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
+                <ImageIcon className="w-3.5 h-3.5 text-[#CCFF00]" />
+                Shoe Picture (Upload Photo or Paste URL)
+              </label>
+
+              <div className="flex items-center gap-2">
+                <label className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold rounded-xl cursor-pointer transition">
+                  <Upload className="w-3.5 h-3.5 text-[#CCFF00]" />
+                  <span>{formData.imageUrl ? 'Change Photo' : 'Upload Shoe Photo'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageFile}
+                    className="hidden"
+                  />
+                </label>
+
+                {formData.imageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, imageUrl: '' })}
+                    className="text-xs text-rose-400 hover:text-rose-300 px-2 py-1"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+
+              <div>
+                <input
+                  type="url"
+                  placeholder="Or paste image URL (e.g. https://...)"
+                  value={formData.imageUrl}
+                  onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+                  className="w-full bg-[#12151B] border border-zinc-750 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#CCFF00]"
+                />
+              </div>
+            </div>
+
             <div>
               <label className="block text-xs font-semibold text-zinc-300 mb-1">
                 Shoe Name / Model *
