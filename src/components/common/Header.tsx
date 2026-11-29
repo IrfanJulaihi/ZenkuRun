@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity as ActivityIcon, Plus, BatteryCharging, Zap } from 'lucide-react';
+import { Activity as ActivityIcon, Plus, BatteryCharging, Zap, Cloud, RefreshCw } from 'lucide-react';
 import { APP_NAME, APP_CREATOR } from '../../utils/constants';
 import { RecoveryCheckIn } from '../../types/recovery';
 
@@ -7,12 +7,16 @@ interface HeaderProps {
   onOpenLogModal: () => void;
   latestRecovery: RecoveryCheckIn | null;
   onNavigateToRecovery: () => void;
+  onSyncD1?: () => void;
+  isSyncing?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   onOpenLogModal,
   latestRecovery,
   onNavigateToRecovery,
+  onSyncD1,
+  isSyncing = false,
 }) => {
   const readiness = latestRecovery ? latestRecovery.readinessScore : null;
 
@@ -73,7 +77,25 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Right Actions */}
         <div className="flex items-center gap-2 sm:gap-3">
+          {/* Cloudflare D1 Quick Sync Button */}
+          {onSyncD1 && (
+            <button
+              onClick={onSyncD1}
+              disabled={isSyncing}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold bg-zinc-850 hover:bg-zinc-800 text-zinc-300 border border-zinc-750 transition disabled:opacity-50"
+              title="Sync local data with Cloudflare D1"
+            >
+              {isSyncing ? (
+                <RefreshCw className="w-3.5 h-3.5 text-[#CCFF00] animate-spin" />
+              ) : (
+                <Cloud className="w-3.5 h-3.5 text-[#CCFF00]" />
+              )}
+              <span className="hidden sm:inline">{isSyncing ? 'Syncing...' : 'Sync D1'}</span>
+            </button>
+          )}
+
           {getReadinessBadge()}
+
           <button
             onClick={onOpenLogModal}
             className="flex items-center gap-1.5 bg-[#CCFF00] hover:bg-[#d6ff33] text-black text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-xl shadow-md shadow-[#CCFF00]/15 active:scale-95 transition"

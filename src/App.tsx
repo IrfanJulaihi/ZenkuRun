@@ -19,7 +19,8 @@ import { GearShoesView } from './components/gear/GearShoesView';
 import { InstallPwaPrompt } from './components/common/InstallPwaPrompt';
 import { Modal } from './components/common/Modal';
 import { storage } from './services/storage';
-import { Database, Download, Upload, ShieldCheck, Cloud, Server } from 'lucide-react';
+import { d1SyncService } from './services/d1SyncService';
+import { Database, Download, Upload, ShieldCheck, Cloud, Server, RefreshCw, CheckCircle2, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
 import { SUPABASE_SQL_SCHEMA } from './services/supabaseClient';
 
 export default function App() {
@@ -29,6 +30,8 @@ export default function App() {
   const [isDataModalOpen, setIsDataModalOpen] = useState(false);
   const [dbTab, setDbTab] = useState<'d1' | 'supabase'>('d1');
   const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncStatusMessage, setSyncStatusMessage] = useState<string | null>(null);
 
   // Core Activity Tracking Hook
   const {
@@ -110,6 +113,38 @@ export default function App() {
     await reloadShoes();
   };
 
+  // Cloudflare D1 Sync Handlers
+  const handlePushToD1 = async () => {
+    setIsSyncing(true);
+    setSyncStatusMessage(null);
+    try {
+      const res = await d1SyncService.pushLocalToD1();
+      setSyncStatusMessage(res.message);
+      if (res.success) {
+        setTimeout(() => setSyncStatusMessage(null), 5000);
+      }
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handlePullFromD1 = async () => {
+    setIsSyncing(true);
+    setSyncStatusMessage(null);
+    try {
+      const res = await d1SyncService.pullD1ToLocal();
+      setSyncStatusMessage(res.message);
+      if (res.success) {
+        await reloadActivities();
+        await reloadRecovery();
+        await reloadShoes();
+        setTimeout(() => setSyncStatusMessage(null), 5000);
+      }
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   // Export / Backup handler
   const handleExportData = () => {
     const jsonStr = storage.exportData();
@@ -154,7 +189,17 @@ export default function App() {
         onOpenLogModal={handleOpenNewLog}
         latestRecovery={latestCheckIn}
         onNavigateToRecovery={() => setActiveTab('recovery')}
+        onSyncD1={handlePushToD1}
+        isSyncing={isSyncing}
       />
+
+      {/* Sync Status Banner */}
+      {syncStatusMessage && (
+        <div className="bg-[#12151B] border-b border-[#CCFF00]/40 px-4 py-2 text-center text-xs text-[#CCFF00] font-semibold flex items-center justify-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-[#CCFF00]" />
+          <span>{syncStatusMessage}</span>
+        </div>
+      )}
 
       {/* Desktop / Tablet Sub-Navigation */}
       <Navigation activeTab={activeTab} onTabChange={setActiveTab} />
@@ -253,7 +298,7 @@ export default function App() {
               className="text-xs text-zinc-400 hover:text-[#CCFF00] flex items-center gap-1.5 transition"
             >
               <Database className="w-3.5 h-3.5 text-[#CCFF00]" />
-              <span>Cloudflare D1 & Supabase Ready</span>
+              <span>Cloudflare D1 & Sync</span>
             </button>
           </div>
         </footer>
@@ -269,36 +314,83 @@ export default function App() {
         defaultShoeId={defaultShoe?.id || ''}
       />
 
-      {/* Cloudflare D1 & Supabase Setup Modal */}
+      {/* Cloudflare D1 & Sync Management Modal */}
       {isDataModalOpen && (
         <Modal
           isOpen={true}
           onClose={() => setIsDataModalOpen(false)}
-          title="Cloudflare D1 & Cloud Architecture"
-          subtitle="Local storage active with seamless Cloudflare D1 and Supabase support."
+          title="Cloudflare D1 Cloud Sync"
+          subtitle="Sync your browser's local activities, recovery, and shoe gear with Cloudflare D1."
           maxWidth="max-w-xl"
         >
           <div className="space-y-4 text-xs">
-            {importStatus && (
-              <div className="p-3 rounded-xl bg-[#CCFF00]/10 border border-[#CCFF00]/30 text-[#CCFF00] font-semibold">
-                {importStatus}
+            {syncStatusMessage && (
+              <div className="p-3 rounded-xl bg-[#CCFF00]/10 border border-[#CCFF00]/30 text-[#CCFF00] font-semibold flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-[#CCFF00]" />
+                <span>{syncStatusMessage}</span>
               </div>
             )}
 
+            {/* Live 1-Click Cloudflare D1 Sync Card */}
+            <div className="p-4 bg-gradient-to-br from-[#12151B] to-[#181D26] border-2 border-[#CCFF00]/30 rounded-2xl space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-white font-bold">
+                  <Cloud className="w-5 h-5 text-[#CCFF00]" />
+                  <span className="text-sm">Cloudflare D1 Cloud Sync</span>
+                </div>
+                <span className="text-[10px] uppercase font-mono font-bold text-[#CCFF00] bg-[#CCFF00]/10 px-2 py-0.5 rounded">
+                  Connected
+                </span>
+              </div>
+
+              <p className="text-zinc-300 text-xs leading-relaxed">
+                Sync all workouts and shoe mileage between your browser's storage and your Cloudflare D1 database.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <button
+                  onClick={handlePushToD1}
+                  disabled={isSyncing}
+                  className="flex items-center justify-center gap-2 p-3 rounded-xl bg-[#CCFF00] hover:bg-[#d6ff2b] text-black font-bold shadow-md shadow-[#CCFF00]/15 transition disabled:opacity-50"
+                >
+                  {isSyncing ? (
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <ArrowUpCircle className="w-4 h-4 stroke-[2.5]" />
+                  )}
+                  <span>Upload Local to D1</span>
+                </button>
+
+                <button
+                  onClick={handlePullFromD1}
+                  disabled={isSyncing}
+                  className="flex items-center justify-center gap-2 p-3 rounded-xl bg-zinc-800 hover:bg-zinc-750 text-white font-bold border border-zinc-700 transition disabled:opacity-50"
+                >
+                  {isSyncing ? (
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <ArrowDownCircle className="w-4 h-4 text-[#CCFF00]" />
+                  )}
+                  <span>Download D1 to Browser</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Offline & Data Policy */}
             <div className="p-3.5 bg-[#090B0E] border border-zinc-800 rounded-xl space-y-2">
               <div className="flex items-center gap-2 text-white font-bold">
                 <ShieldCheck className="w-4 h-4 text-[#CCFF00]" />
-                <span>Zero Fake Data Policy</span>
+                <span>Zero Data Loss Policy</span>
               </div>
               <p className="text-zinc-400 leading-relaxed">
-                ZenkuRun operates on 100% authentic runner logs. Your shoe mileage is calculated directly from your logged activities and initial shoe mileage.
+                Runs logged offline on your phone are saved in local storage. When you reconnect or open the app, tap <strong>Upload Local to D1</strong> to back them up to the cloud!
               </p>
             </div>
 
-            {/* Backup & Restore */}
+            {/* Backup & Restore (JSON) */}
             <div className="space-y-2">
               <span className="text-zinc-300 font-bold uppercase tracking-wider block">
-                Local Storage Backup & Restore
+                Local JSON File Backup & Restore
               </span>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -320,56 +412,6 @@ export default function App() {
                   />
                 </label>
               </div>
-            </div>
-
-            {/* Cloud Database Setup Selector */}
-            <div className="space-y-2 pt-1">
-              <div className="flex items-center gap-2 border-b border-zinc-800 pb-2">
-                <button
-                  onClick={() => setDbTab('d1')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold transition ${
-                    dbTab === 'd1'
-                      ? 'bg-[#CCFF00] text-black'
-                      : 'text-zinc-400 hover:text-white bg-zinc-800/60'
-                  }`}
-                >
-                  <Cloud className="w-3.5 h-3.5" />
-                  <span>Cloudflare D1 (Free)</span>
-                </button>
-                <button
-                  onClick={() => setDbTab('supabase')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold transition ${
-                    dbTab === 'supabase'
-                      ? 'bg-[#CCFF00] text-black'
-                      : 'text-zinc-400 hover:text-white bg-zinc-800/60'
-                  }`}
-                >
-                  <Server className="w-3.5 h-3.5" />
-                  <span>Supabase (PostgreSQL)</span>
-                </button>
-              </div>
-
-              {dbTab === 'd1' ? (
-                <div className="space-y-2">
-                  <p className="text-zinc-300">
-                    Execute this in your terminal to initialize your free Cloudflare D1 database:
-                  </p>
-                  <pre className="bg-[#090B0E] p-3 rounded-xl border border-zinc-800 text-[11px] font-mono text-zinc-300 select-all">
-                    npx wrangler d1 create zenkurun-db{'\n'}
-                    npx wrangler d1 execute zenkurun-db --file=./d1-schema.sql
-                  </pre>
-                  <p className="text-[11px] text-zinc-400">
-                    Schema file is saved at <strong className="text-white">d1-schema.sql</strong> and bound in <strong className="text-white">wrangler.toml</strong>.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <p className="text-zinc-300">Run this in your Supabase SQL editor:</p>
-                  <pre className="bg-[#090B0E] p-3 rounded-xl border border-zinc-800 text-[11px] font-mono text-zinc-400 max-h-48 overflow-y-auto leading-relaxed select-all">
-                    {SUPABASE_SQL_SCHEMA}
-                  </pre>
-                </div>
-              )}
             </div>
 
             <div className="flex justify-end pt-2">

@@ -51,8 +51,9 @@ export default {
 
           const data = (await request.json()) as any;
 
-          if (data.activity) {
-            const a = data.activity;
+          // 1. Batch Sync: Activities
+          const activitiesToSave = Array.isArray(data.activities) ? data.activities : data.activity ? [data.activity] : [];
+          for (const a of activitiesToSave) {
             await env.DB.prepare(`
               INSERT INTO activities (id, date, distance_km, duration_seconds, workout_type, avg_heart_rate, max_heart_rate, effort, cadence, terrain, feeling, shoe_id, notes)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -60,7 +61,13 @@ export default {
                 distance_km = excluded.distance_km,
                 duration_seconds = excluded.duration_seconds,
                 workout_type = excluded.workout_type,
+                avg_heart_rate = excluded.avg_heart_rate,
+                max_heart_rate = excluded.max_heart_rate,
                 effort = excluded.effort,
+                cadence = excluded.cadence,
+                terrain = excluded.terrain,
+                feeling = excluded.feeling,
+                shoe_id = excluded.shoe_id,
                 notes = excluded.notes,
                 updated_at = datetime('now')
             `).bind(
@@ -71,8 +78,32 @@ export default {
             ).run();
           }
 
-          if (data.recovery) {
-            const r = data.recovery;
+          // 2. Batch Sync: Running Shoes
+          const shoesToSave = Array.isArray(data.shoes) ? data.shoes : data.shoe ? [data.shoe] : [];
+          for (const s of shoesToSave) {
+            await env.DB.prepare(`
+              INSERT INTO running_shoes (id, name, brand, max_mileage_km, initial_mileage_km, is_default, is_retired, purchase_date, notes)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+              ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                brand = excluded.brand,
+                max_mileage_km = excluded.max_mileage_km,
+                initial_mileage_km = excluded.initial_mileage_km,
+                is_default = excluded.is_default,
+                is_retired = excluded.is_retired,
+                purchase_date = excluded.purchase_date,
+                notes = excluded.notes,
+                updated_at = datetime('now')
+            `).bind(
+              s.id, s.name, s.brand, s.maxMileageKm, s.initialMileageKm || 0,
+              s.isDefault ? 1 : 0, s.isRetired ? 1 : 0, s.purchaseDate || null,
+              s.notes || null
+            ).run();
+          }
+
+          // 3. Batch Sync: Recovery Check-ins
+          const recoveryToSave = Array.isArray(data.recovery) ? data.recovery : data.recoveryItem ? [data.recoveryItem] : [];
+          for (const r of recoveryToSave) {
             await env.DB.prepare(`
               INSERT INTO recovery_checkins (id, date, sleep_hours, sleep_quality, muscle_soreness, soreness_areas, energy_level, mental_readiness, resting_heart_rate, readiness_score, notes)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -81,6 +112,9 @@ export default {
                 sleep_quality = excluded.sleep_quality,
                 muscle_soreness = excluded.muscle_soreness,
                 soreness_areas = excluded.soreness_areas,
+                energy_level = excluded.energy_level,
+                mental_readiness = excluded.mental_readiness,
+                resting_heart_rate = excluded.resting_heart_rate,
                 readiness_score = excluded.readiness_score,
                 notes = excluded.notes
             `).bind(
@@ -91,8 +125,30 @@ export default {
             ).run();
           }
 
+          // 4. Batch Sync: Weekly Plan
+          if (data.weeklyPlan) {
+            const p = data.weeklyPlan;
+            await env.DB.prepare(`
+              INSERT INTO weekly_plans (id, week_start_date, name, focus, workouts)
+              VALUES (?, ?, ?, ?, ?)
+              ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                focus = excluded.focus,
+                workouts = excluded.workouts,
+                updated_at = datetime('now')
+            `).bind(
+              p.id, p.weekStartDate, p.name, p.focus, JSON.stringify(p.workouts || [])
+            ).run();
+          }
+
           return new Response(
-            JSON.stringify({ success: true, message: 'Saved to D1' }),
+            JSON.stringify({
+              success: true,
+              message: 'Successfully synced with Cloudflare D1',
+              activitiesSaved: activitiesToSave.length,
+              shoesSaved: shoesToSave.length,
+              recoverySaved: recoveryToSave.length,
+            }),
             { headers: { 'Content-Type': 'application/json' } }
           );
         } catch (e: any) {
