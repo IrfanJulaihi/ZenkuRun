@@ -16,6 +16,7 @@ import { WeeklyPlannerView } from './components/planner/WeeklyPlannerView';
 import { HalfMarathonGoalView } from './components/goal/HalfMarathonGoalView';
 import { CoachRecommendationsView } from './components/coach/CoachRecommendationsView';
 import { GearShoesView } from './components/gear/GearShoesView';
+import { InstallPwaPrompt } from './components/common/InstallPwaPrompt';
 import { Modal } from './components/common/Modal';
 import { storage } from './services/storage';
 import { Database, Download, Upload, ShieldCheck, Cloud, Server } from 'lucide-react';
@@ -382,6 +383,9 @@ export default function App() {
           </div>
         </Modal>
       )}
+
+      {/* PWA Mobile Install Banner */}
+      <InstallPwaPrompt />
     </div>
   );
 }
