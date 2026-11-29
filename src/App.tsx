@@ -15,12 +15,13 @@ import { RecoveryCheckInView } from './components/recovery/RecoveryCheckInView';
 import { WeeklyPlannerView } from './components/planner/WeeklyPlannerView';
 import { HalfMarathonGoalView } from './components/goal/HalfMarathonGoalView';
 import { CoachRecommendationsView } from './components/coach/CoachRecommendationsView';
+import { CoachChatBox } from './components/coach/CoachChatBox';
 import { GearShoesView } from './components/gear/GearShoesView';
 import { InstallPwaPrompt } from './components/common/InstallPwaPrompt';
 import { Modal } from './components/common/Modal';
 import { storage } from './services/storage';
 import { d1SyncService } from './services/d1SyncService';
-import { Database, Download, Upload, ShieldCheck, Cloud, Server, RefreshCw, CheckCircle2, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
+import { Database, Download, Upload, ShieldCheck, Cloud, Server, RefreshCw, CheckCircle2, ArrowUpCircle, ArrowDownCircle, MessageSquare, Bot } from 'lucide-react';
 import { SUPABASE_SQL_SCHEMA } from './services/supabaseClient';
 
 export default function App() {
@@ -32,6 +33,7 @@ export default function App() {
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatusMessage, setSyncStatusMessage] = useState<string | null>(null);
+  const [isFloatingChatOpen, setIsFloatingChatOpen] = useState(false);
 
   // Core Activity Tracking Hook
   const {
@@ -241,8 +243,14 @@ export default function App() {
         {activeTab === 'coach' && (
           <CoachRecommendationsView
             recommendation={coachRecommendation}
+            activities={activities}
+            latestRecovery={todayCheckIn}
+            weeklyPlan={plan}
+            hmGoal={goalStatus}
+            shoes={shoes}
             onOpenLogModal={handleOpenNewLog}
             onNavigateToRecovery={() => setActiveTab('recovery')}
+            onNavigateTab={(tab) => setActiveTab(tab)}
           />
         )}
 
@@ -425,6 +433,48 @@ export default function App() {
           </div>
         </Modal>
       )}
+
+      {/* Floating Coach Zenku AI Chat Trigger & Widget */}
+      <div className="fixed bottom-20 right-4 sm:bottom-6 sm:right-6 z-40 flex flex-col items-end">
+        {isFloatingChatOpen && (
+          <div className="mb-3 animate-in fade-in slide-in-from-bottom-4 duration-200">
+            <CoachChatBox
+              activities={activities}
+              latestRecovery={todayCheckIn}
+              coachRecommendation={coachRecommendation}
+              weeklyPlan={plan}
+              hmGoal={goalStatus}
+              shoes={shoes}
+              onNavigateTab={(tab) => {
+                setActiveTab(tab);
+                setIsFloatingChatOpen(false);
+              }}
+              isFloating={true}
+              onClose={() => setIsFloatingChatOpen(false)}
+            />
+          </div>
+        )}
+
+        <button
+          onClick={() => setIsFloatingChatOpen(!isFloatingChatOpen)}
+          className={`group flex items-center gap-2 p-3 sm:px-4 sm:py-3 rounded-full shadow-2xl transition-all duration-300 ${
+            isFloatingChatOpen
+              ? 'bg-zinc-800 text-white border border-zinc-700'
+              : 'bg-[#CCFF00] hover:bg-[#d5ff33] text-black shadow-[#CCFF00]/25 hover:scale-105'
+          }`}
+          title="Chat with Coach Zenku AI"
+        >
+          <div className="relative">
+            <Bot className="w-5 h-5" />
+            {!isFloatingChatOpen && (
+              <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+            )}
+          </div>
+          <span className="hidden sm:inline font-black text-xs uppercase tracking-wider">
+            {isFloatingChatOpen ? 'Close Coach' : 'Ask Coach Zenku'}
+          </span>
+        </button>
+      </div>
 
       {/* PWA Mobile Install Banner */}
       <InstallPwaPrompt />

@@ -1,21 +1,40 @@
 import React, { useState } from 'react';
 import type { CoachingRecommendation } from '../../services/coachEngine';
-import type { WorkoutType } from '../../types/activity';
+import type { WorkoutType, Activity } from '../../types/activity';
+import type { RecoveryCheckIn } from '../../types/recovery';
+import type { WeeklyPlan } from '../../types/planner';
+import type { HalfMarathonGoal } from '../../types/goal';
+import type { RunningShoe } from '../../types/gear';
 import { WORKOUT_TYPES } from '../../utils/constants';
-import { Sparkles, AlertTriangle, ShieldCheck, ArrowRight, Zap, Target, Calendar, BookOpen, ExternalLink, ChevronDown, ChevronUp } from 'lucide-react';
+import { Sparkles, AlertTriangle, ShieldCheck, ArrowRight, Zap, Target, Calendar, BookOpen, ChevronDown, ChevronUp, MessageSquare } from 'lucide-react';
+import { CoachChatBox } from './CoachChatBox';
+import { NavTab } from '../common/Navigation';
 
 interface CoachRecommendationsViewProps {
   recommendation: CoachingRecommendation;
+  activities: Activity[];
+  latestRecovery: RecoveryCheckIn | null;
+  weeklyPlan: WeeklyPlan | null;
+  hmGoal: HalfMarathonGoal;
+  shoes: RunningShoe[];
   onOpenLogModal: () => void;
   onNavigateToRecovery: () => void;
+  onNavigateTab: (tab: NavTab) => void;
 }
 
 export const CoachRecommendationsView: React.FC<CoachRecommendationsViewProps> = ({
   recommendation,
+  activities,
+  latestRecovery,
+  weeklyPlan,
+  hmGoal,
+  shoes,
   onOpenLogModal,
   onNavigateToRecovery,
+  onNavigateTab,
 }) => {
   const [showSources, setShowSources] = useState(false);
+  const [activeSubTab, setActiveSubTab] = useState<'prescription' | 'chat'>('prescription');
 
   const typeInfo =
     recommendation.workoutType !== 'rest'
@@ -24,22 +43,66 @@ export const CoachRecommendationsView: React.FC<CoachRecommendationsViewProps> =
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <div className="flex items-center gap-2 mb-1">
-          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#CCFF00]/10 border border-[#CCFF00]/30 text-[#CCFF00] uppercase tracking-wider flex items-center gap-1">
-            <Sparkles className="w-3.5 h-3.5" />
-            AI Training Engine
-          </span>
+      {/* Header with Sub-tabs: Prescription vs Live AI Chat */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#CCFF00]/10 border border-[#CCFF00]/30 text-[#CCFF00] uppercase tracking-wider flex items-center gap-1">
+              <Sparkles className="w-3.5 h-3.5" />
+              AI Training Engine & Chat
+            </span>
+          </div>
+          <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+            Adaptive Coach Zenku
+          </h2>
+          <p className="text-xs text-zinc-400">
+            Daily prescriptions calibrated by your Acute:Chronic Workload Ratio, muscle soreness, and 1:50 Half-Marathon target.
+          </p>
         </div>
-        <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-          Adaptive Coach Zenku
-        </h2>
-        <p className="text-xs text-zinc-400">
-          Daily prescriptions calibrated by your Acute:Chronic Workload Ratio, muscle soreness, and 1:50 Half-Marathon target.
-        </p>
+
+        {/* View Switcher: Prescription vs Interactive Chat */}
+        <div className="flex items-center gap-1 bg-[#12151B] p-1 rounded-xl border border-zinc-800 self-start sm:self-auto">
+          <button
+            onClick={() => setActiveSubTab('prescription')}
+            className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition flex items-center gap-1.5 ${
+              activeSubTab === 'prescription'
+                ? 'bg-[#CCFF00] text-black shadow-md'
+                : 'text-zinc-400 hover:text-white'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Prescription</span>
+          </button>
+          <button
+            onClick={() => setActiveSubTab('chat')}
+            className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition flex items-center gap-1.5 ${
+              activeSubTab === 'chat'
+                ? 'bg-[#CCFF00] text-black shadow-md'
+                : 'text-zinc-400 hover:text-white'
+            }`}
+          >
+            <MessageSquare className="w-3.5 h-3.5" />
+            <span>Ask Coach AI</span>
+          </button>
+        </div>
       </div>
 
+      {/* Render Chatbox View if selected */}
+      {activeSubTab === 'chat' && (
+        <CoachChatBox
+          activities={activities}
+          latestRecovery={latestRecovery}
+          coachRecommendation={recommendation}
+          weeklyPlan={weeklyPlan}
+          hmGoal={hmGoal}
+          shoes={shoes}
+          onNavigateTab={onNavigateTab}
+        />
+      )}
+
+      {/* Render Classic Prescription View if selected */}
+      {activeSubTab === 'prescription' && (
+        <>
       {/* Acute:Chronic Workload & Fatigue Status */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {/* ACWR Meter */}
@@ -315,6 +378,8 @@ export const CoachRecommendationsView: React.FC<CoachRecommendationsViewProps> =
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 };
