@@ -7,17 +7,7 @@ import { RunningShoe } from '../types/gear';
 import { storage } from './storage';
 
 const GEMINI_API_KEY_STORAGE = 'zenku_gemini_api_key';
-
-// Candidate models in preference order supported by Google AI Studio
-const CANDIDATE_MODELS = [
-  'gemini-2.5-flash',
-  'gemini-2.0-flash',
-  'gemini-2.0-flash-exp',
-  'gemini-1.5-flash-latest',
-  'gemini-1.5-flash',
-  'gemini-1.5-pro',
-  'gemini-pro',
-];
+const CACHED_MODEL_STORAGE = 'zenku_gemini_resolved_model';
 
 export interface GeminiContext {
   activities: Activity[];
@@ -38,11 +28,61 @@ export const geminiCoachService = {
 
   setApiKey(key: string): void {
     storage.set(GEMINI_API_KEY_STORAGE, key.trim());
+    // Invalidate cached model when key changes
+    storage.remove(CACHED_MODEL_STORAGE);
   },
 
   hasApiKey(): boolean {
     const key = this.getApiKey();
     return Boolean(key && key.length > 10);
+  },
+
+  /**
+   * Dynamically query Google's ModelService.ListModels endpoint using the user's key
+   * to discover the exact model names supported for their specific account/project.
+   */
+  async discoverAvailableModel(apiKey: string): Promise<string> {
+    const cached = storage.get<string>(CACHED_MODEL_STORAGE, '');
+    if (cached) return cached;
+
+    const listEndpoints = [
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1/models?key=${apiKey}`,
+    ];
+
+    for (const url of listEndpoints) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+
+        const data = await res.json();
+        const models: Array<{ name: string; supportedGenerationMethods?: string[] }> = data.models || [];
+
+        // Filter models that support generateContent
+        const contentModels = models.filter((m) =>
+          m.supportedGenerationMethods ? m.supportedGenerationMethods.includes('generateContent') : true
+        );
+
+        if (contentModels.length > 0) {
+          // Prioritize flash models, then 1.5, then any
+          const best =
+            contentModels.find((m) => m.name.includes('flash')) ||
+            contentModels.find((m) => m.name.includes('gemini-1.5')) ||
+            contentModels.find((m) => m.name.includes('gemini-2')) ||
+            contentModels[0];
+
+          // Model name is usually returned as "models/gemini-1.5-flash"
+          const cleanName = best.name.replace(/^models\//, '');
+          storage.set(CACHED_MODEL_STORAGE, cleanName);
+          return cleanName;
+        }
+      } catch (err) {
+        console.warn('Model discovery failed on endpoint:', url, err);
+      }
+    }
+
+    // Default fallback if ListModels fails
+    return 'gemini-1.5-flash-latest';
   },
 
   /**
@@ -96,7 +136,7 @@ COACHING STYLE INSTRUCTIONS:
   },
 
   /**
-   * Calls Google Gemini API, automatically trying candidate models if one is deprecated or unavailable for the key
+   * Calls Google Gemini API with dynamically discovered model
    */
   async generateResponse(
     userMessage: string,
@@ -121,81 +161,58 @@ COACHING STYLE INSTRUCTIONS:
       });
     }
 
-    // Append current user message
+    // Append current user message with system prompt context
     contents.push({
       role: 'user',
-      parts: [{ text: userMessage }],
+      parts: [{ text: `[System Instructions for Coach Zenku: ${systemPrompt}]\n\nUser Question: ${userMessage}` }],
     });
 
-    let lastError: Error | null = null;
+    // Dynamically discover available model for this user's key
+    const model = await this.discoverAvailableModel(apiKey);
 
-    // Loop through candidate models until one succeeds
-    for (const model of CANDIDATE_MODELS) {
-      // Try both v1 and v1beta endpoints
-      const endpoints = [
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-        `https://generativelanguage.googleapis.com/v1/models/${model}:generateContent?key=${apiKey}`,
-      ];
+    const endpoints = [
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1/models/${model}:generateContent?key=${apiKey}`,
+    ];
 
-      for (const endpoint of endpoints) {
-        try {
-          const payload: any = {
-            contents,
-            generationConfig: {
-              temperature: 0.7,
-              maxOutputTokens: 800,
-            },
-          };
+    let lastErrorMsg = '';
 
-          // system_instruction is only supported on endpoints that support it; fallback if rejected
-          if (endpoint.includes('v1beta')) {
-            payload.system_instruction = {
-              parts: [{ text: systemPrompt }],
-            };
-          } else {
-            // For v1 without system_instruction, prepend system instruction to first user turn
-            if (contents.length > 0 && contents[0].role === 'user') {
-              contents[0].parts[0].text = `[Instructions: ${systemPrompt}]\n\n${contents[0].parts[0].text}`;
-            }
-          }
+    for (const endpoint of endpoints) {
+      try {
+        const payload = {
+          contents,
+          generationConfig: {
+            temperature: 0.7,
+            maxOutputTokens: 800,
+          },
+        };
 
-          const response = await fetch(endpoint, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(payload),
-          });
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        });
 
-          if (!response.ok) {
-            const errorJson = await response.json().catch(() => ({}));
-            const msg = errorJson.error?.message || `HTTP ${response.status}`;
-            // If model is not found, try next candidate model
-            if (msg.includes('not found') || msg.includes('not supported') || response.status === 404) {
-              lastError = new Error(msg);
-              continue;
-            }
-            throw new Error(msg);
-          }
-
-          const data = await response.json();
-          const candidate = data.candidates?.[0];
-          const text = candidate?.content?.parts?.[0]?.text;
-
-          if (text) {
-            return text.trim();
-          }
-        } catch (err: any) {
-          lastError = err;
-          // Continue to next endpoint/model if 404 or model not found
-          if (err.message?.includes('not found') || err.message?.includes('not supported')) {
-            continue;
-          }
-          throw err;
+        if (!response.ok) {
+          const errorJson = await response.json().catch(() => ({}));
+          lastErrorMsg = errorJson.error?.message || `HTTP ${response.status}: ${response.statusText}`;
+          continue;
         }
+
+        const data = await response.json();
+        const candidate = data.candidates?.[0];
+        const text = candidate?.content?.parts?.[0]?.text;
+
+        if (text) {
+          return text.trim();
+        }
+      } catch (err: any) {
+        lastErrorMsg = err.message || 'Network request failed';
       }
     }
 
-    throw lastError || new Error('No available Gemini model responded successfully.');
+    throw new Error(lastErrorMsg || `Could not generate content with model ${model}.`);
   },
 };
