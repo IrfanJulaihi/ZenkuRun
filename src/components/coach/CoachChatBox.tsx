@@ -133,18 +133,22 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
           sender: 'coach',
           timestamp: new Date().toISOString(),
           text: geminiReplyText,
-          suggestedQuestions: [
-            'How does this affect my half-marathon readiness?',
-            'What pace should I target for my next run?'
-          ]
         };
 
         setMessages((prev) => [...prev, geminiMsg]);
         setIsTyping(false);
         return;
       } catch (err: any) {
-        console.warn('Gemini API call failed, falling back to local engine:', err);
-        // Fallback gracefully to on-device engine
+        console.warn('Gemini API call failed, displaying error:', err);
+        const errMsg: ChatMessage = {
+          id: `msg_${Date.now()}_error`,
+          sender: 'coach',
+          timestamp: new Date().toISOString(),
+          text: `⚠️ **Gemini API Error:** ${err.message || 'Could not connect to Gemini.'}\n\n*Please verify your API key in the 🔑 settings or check your internet connection.*`,
+        };
+        setMessages((prev) => [...prev, errMsg]);
+        setIsTyping(false);
+        return;
       }
     }
 
