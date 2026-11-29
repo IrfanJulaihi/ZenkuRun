@@ -7,8 +7,9 @@ import { WeeklyPlan } from '../../types/planner';
 import { HalfMarathonGoal } from '../../types/goal';
 import { RunningShoe } from '../../types/gear';
 import { generateCoachResponse } from '../../services/coachChatEngine';
+import { geminiCoachService } from '../../services/geminiCoachService';
 import { storage } from '../../services/storage';
-import { Send, Bot, User, Sparkles, Trash2, ArrowRight, CornerDownLeft } from 'lucide-react';
+import { Send, Bot, User, Sparkles, Trash2, ArrowRight, Key, Check, ExternalLink, Cpu } from 'lucide-react';
 import { NavTab } from '../common/Navigation';
 
 interface CoachChatBoxProps {
@@ -29,7 +30,7 @@ const INITIAL_MESSAGE: ChatMessage = {
   id: 'msg_welcome',
   sender: 'coach',
   timestamp: new Date().toISOString(),
-  text: `👋 Hey! I'm **Coach Zenku**, your AI endurance and sports physiology coach.\n\nI monitor your daily recovery, ACWR workload ratio, and Sub-1:50 Half-Marathon progression.\n\nAsk me anything or tap one of the suggested prompts below!`,
+  text: `👋 Hey! I'm **Coach Zenku**, your AI running coach and sports physiologist.\n\nI monitor your recovery, ACWR workload ratio, and Sub-1:50 Half-Marathon progression.\n\nAsk me anything or tap one of the suggested prompts below!`,
   suggestedQuestions: [
     "What is today's training prescription?",
     "How do I pace for a Sub-1:50 Half-Marathon?",
@@ -55,6 +56,9 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
   });
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [showKeyModal, setShowKeyModal] = useState(false);
+  const [apiKeyInput, setApiKeyInput] = useState(() => geminiCoachService.getApiKey());
+  const [isGeminiActive, setIsGeminiActive] = useState(() => geminiCoachService.hasApiKey());
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -69,7 +73,29 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
     storage.set(STORAGE_CHAT_KEY, messages);
   }, [messages]);
 
-  const handleSendMessage = (textToSend?: string) => {
+  const handleSaveApiKey = (e: React.FormEvent) => {
+    e.preventDefault();
+    geminiCoachService.setApiKey(apiKeyInput);
+    setIsGeminiActive(geminiCoachService.hasApiKey());
+    setShowKeyModal(false);
+
+    if (geminiCoachService.hasApiKey()) {
+      const confirmMsg: ChatMessage = {
+        id: `msg_${Date.now()}_gemini_active`,
+        sender: 'coach',
+        timestamp: new Date().toISOString(),
+        text: `✨ **Google Gemini 1.5 Flash Connected!**\n\nI am now running with Google Gemini intelligence, synchronized directly with your live training stats, ACWR workload, and recovery scores. Ask me any running or physiology questions!`,
+        suggestedQuestions: [
+          'Analyze my recent workouts and suggest improvements',
+          'Create a 3-week progressive long run buildup',
+          'What should I eat before my long run tomorrow?'
+        ]
+      };
+      setMessages((prev) => [...prev, confirmMsg]);
+    }
+  };
+
+  const handleSendMessage = async (textToSend?: string) => {
     const text = (textToSend || inputText).trim();
     if (!text || isTyping) return;
 
@@ -84,17 +110,47 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
     if (!textToSend) setInputText('');
     setIsTyping(true);
 
-    // Simulate smart thinking delay
-    setTimeout(() => {
-      const coachReply = generateCoachResponse(text, {
-        activities,
-        latestRecovery,
-        coachRecommendation,
-        weeklyPlan,
-        hmGoal,
-        shoes,
-      });
+    const contextData = {
+      activities,
+      latestRecovery,
+      coachRecommendation,
+      weeklyPlan,
+      hmGoal,
+      shoes,
+    };
 
+    // If Gemini API Key is configured, use Google Gemini
+    if (geminiCoachService.hasApiKey()) {
+      try {
+        const geminiReplyText = await geminiCoachService.generateResponse(
+          text,
+          messages.map((m) => ({ sender: m.sender, text: m.text })),
+          contextData
+        );
+
+        const geminiMsg: ChatMessage = {
+          id: `msg_${Date.now()}_gemini`,
+          sender: 'coach',
+          timestamp: new Date().toISOString(),
+          text: geminiReplyText,
+          suggestedQuestions: [
+            'How does this affect my half-marathon readiness?',
+            'What pace should I target for my next run?'
+          ]
+        };
+
+        setMessages((prev) => [...prev, geminiMsg]);
+        setIsTyping(false);
+        return;
+      } catch (err: any) {
+        console.warn('Gemini API call failed, falling back to local engine:', err);
+        // Fallback gracefully to on-device engine
+      }
+    }
+
+    // Default fast on-device engine
+    setTimeout(() => {
+      const coachReply = generateCoachResponse(text, contextData);
       setMessages((prev) => [...prev, coachReply]);
       setIsTyping(false);
     }, 450);
@@ -111,7 +167,6 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
     return text.split('\n').map((line, idx) => {
       if (!line) return <div key={idx} className="h-2" />;
 
-      // Bullet points
       if (line.startsWith('• ') || line.startsWith('* ')) {
         return (
           <div key={idx} className="flex items-start gap-1.5 pl-1 my-0.5">
@@ -149,22 +204,45 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
         <div className="flex items-center gap-2.5">
           <div className="relative">
             <div className="w-8 h-8 rounded-full bg-[#CCFF00]/15 border border-[#CCFF00]/40 flex items-center justify-center text-[#CCFF00]">
-              <Bot className="w-4 h-4" />
+              {isGeminiActive ? <Sparkles className="w-4 h-4 text-[#CCFF00]" /> : <Bot className="w-4 h-4" />}
             </div>
             <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-[#181D26]" />
           </div>
           <div>
             <div className="flex items-center gap-1.5">
               <h3 className="text-xs sm:text-sm font-black text-white tracking-tight">Coach Zenku AI</h3>
-              <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded bg-[#CCFF00]/10 text-[#CCFF00] border border-[#CCFF00]/30">
-                Online
-              </span>
+              {isGeminiActive ? (
+                <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded bg-purple-500/10 text-purple-400 border border-purple-500/30 flex items-center gap-1">
+                  <Sparkles className="w-2.5 h-2.5" />
+                  Gemini Flash
+                </span>
+              ) : (
+                <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded bg-[#CCFF00]/10 text-[#CCFF00] border border-[#CCFF00]/30 flex items-center gap-1">
+                  <Cpu className="w-2.5 h-2.5" />
+                  On-Device
+                </span>
+              )}
             </div>
-            <p className="text-[10px] text-zinc-400">Adaptive Running & Recovery Coach</p>
+            <p className="text-[10px] text-zinc-400">
+              {isGeminiActive ? 'Powered by Google Gemini 1.5 Flash' : 'Offline Sports Science Engine'}
+            </p>
           </div>
         </div>
 
         <div className="flex items-center gap-1">
+          {/* Gemini API Key Config Button */}
+          <button
+            onClick={() => setShowKeyModal(true)}
+            className={`p-1.5 rounded-lg border transition ${
+              isGeminiActive
+                ? 'bg-purple-500/10 border-purple-500/30 text-purple-300 hover:text-white'
+                : 'bg-zinc-800/80 border-zinc-700 text-zinc-400 hover:text-[#CCFF00]'
+            }`}
+            title="Configure Google Gemini API Key"
+          >
+            <Key className="w-4 h-4" />
+          </button>
+
           <button
             onClick={handleClearChat}
             className="p-1.5 text-zinc-400 hover:text-rose-400 hover:bg-zinc-800/80 rounded-lg transition"
@@ -172,6 +250,7 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
           >
             <Trash2 className="w-4 h-4" />
           </button>
+
           {isFloating && onClose && (
             <button
               onClick={onClose}
@@ -255,7 +334,9 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
               <span className="w-1.5 h-1.5 rounded-full bg-[#CCFF00] animate-pulse" />
               <span className="w-1.5 h-1.5 rounded-full bg-[#CCFF00] animate-pulse delay-150" />
               <span className="w-1.5 h-1.5 rounded-full bg-[#CCFF00] animate-pulse delay-300" />
-              <span className="text-[10px] text-zinc-400 font-mono ml-1">Analyzing workout science...</span>
+              <span className="text-[10px] text-zinc-400 font-mono ml-1">
+                {isGeminiActive ? 'Gemini 1.5 Flash formulating advice...' : 'Analyzing workout science...'}
+              </span>
             </div>
           </div>
         )}
@@ -276,7 +357,11 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
             type="text"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            placeholder="Ask Coach Zenku about pacing, soreness, HR zones..."
+            placeholder={
+              isGeminiActive
+                ? 'Ask Gemini Coach Zenku anything...'
+                : 'Ask Coach Zenku about pacing, soreness, HR zones...'
+            }
             className="flex-1 bg-[#090B0E] border border-zinc-700/80 rounded-xl px-3.5 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#CCFF00] transition"
           />
           <button
@@ -289,6 +374,93 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
           </button>
         </form>
       </div>
+
+      {/* Gemini API Key Configuration Modal */}
+      {showKeyModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-[#12151B] border border-zinc-800 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-white">Google Gemini API Setup</h3>
+                  <p className="text-[11px] text-zinc-400">Connect Google Gemini 1.5 Flash to Coach Zenku</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowKeyModal(false)}
+                className="text-zinc-400 hover:text-white text-xs font-bold p-1"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="text-xs text-zinc-300 leading-relaxed">
+              Enter your Google AI Studio API key to unlock natural conversational advice from Google Gemini 1.5 Flash.
+              Your key is stored securely in your browser's private storage only.
+            </p>
+
+            <form onSubmit={handleSaveApiKey} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 mb-1">Gemini API Key</label>
+                <input
+                  type="password"
+                  placeholder="AIzaSy..."
+                  value={apiKeyInput}
+                  onChange={(e) => setApiKeyInput(e.target.value)}
+                  className="w-full bg-[#181D26] border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#CCFF00] font-mono"
+                />
+              </div>
+
+              <div className="bg-[#090B0E] p-3 rounded-xl border border-zinc-800 text-[11px] text-zinc-400 flex items-center justify-between">
+                <span>Don't have a key? Google Gemini has a free tier:</span>
+                <a
+                  href="https://aistudio.google.com/app/apikey"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[#CCFF00] font-semibold hover:underline flex items-center gap-1 shrink-0 ml-2"
+                >
+                  <span>Get Free Key</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                {isGeminiActive && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      geminiCoachService.setApiKey('');
+                      setApiKeyInput('');
+                      setIsGeminiActive(false);
+                      setShowKeyModal(false);
+                    }}
+                    className="px-3 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition mr-auto"
+                  >
+                    Disconnect Key
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowKeyModal(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white bg-zinc-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-black bg-[#CCFF00] hover:bg-[#d4ff33] flex items-center gap-1.5"
+                >
+                  <Check className="w-3.5 h-3.5 stroke-[3]" />
+                  <span>Save & Activate</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
