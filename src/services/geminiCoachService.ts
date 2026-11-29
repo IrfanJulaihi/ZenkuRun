@@ -64,14 +64,14 @@ export const geminiCoachService = {
         );
 
         if (contentModels.length > 0) {
-          // Prioritize flash models, then 1.5, then any
+          // Prioritize gemini-3.8-flash, then any gemini-3, then flash models
           const best =
-            contentModels.find((m) => m.name.includes('flash')) ||
-            contentModels.find((m) => m.name.includes('gemini-1.5')) ||
-            contentModels.find((m) => m.name.includes('gemini-2')) ||
+            contentModels.find((m) => m.name.includes('3.8-flash') || m.name.includes('3.5-flash') || m.name.includes('3-flash')) ||
+            contentModels.find((m) => m.name.includes('gemini-2.0-flash')) ||
+            contentModels.find((m) => m.name.includes('flash') && !m.name.includes('2.5-flash')) ||
             contentModels[0];
 
-          // Model name is usually returned as "models/gemini-1.5-flash"
+          // Model name is usually returned as "models/gemini-3.8-flash"
           const cleanName = best.name.replace(/^models\//, '');
           storage.set(CACHED_MODEL_STORAGE, cleanName);
           return cleanName;
@@ -81,8 +81,8 @@ export const geminiCoachService = {
       }
     }
 
-    // Default fallback if ListModels fails
-    return 'gemini-1.5-flash-latest';
+    // Default fallback if ListModels fails: prioritize gemini-3.8-flash
+    return 'gemini-3.8-flash';
   },
 
   /**
@@ -168,51 +168,60 @@ COACHING STYLE INSTRUCTIONS:
     });
 
     // Dynamically discover available model for this user's key
-    const model = await this.discoverAvailableModel(apiKey);
-
-    const endpoints = [
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-      `https://generativelanguage.googleapis.com/v1/models/${model}:generateContent?key=${apiKey}`,
+    const primaryModel = await this.discoverAvailableModel(apiKey);
+    const candidateModels = [
+      primaryModel,
+      'gemini-3.8-flash',
+      'gemini-2.0-flash',
+      'gemini-1.5-flash-latest',
     ];
 
     let lastErrorMsg = '';
 
-    for (const endpoint of endpoints) {
-      try {
-        const payload = {
-          contents,
-          generationConfig: {
-            temperature: 0.7,
-            maxOutputTokens: 800,
-          },
-        };
+    for (const model of Array.from(new Set(candidateModels))) {
+      const endpoints = [
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1/models/${model}:generateContent?key=${apiKey}`,
+      ];
 
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(payload),
-        });
+      for (const endpoint of endpoints) {
+        try {
+          const payload = {
+            contents,
+            generationConfig: {
+              temperature: 0.7,
+              maxOutputTokens: 800,
+            },
+          };
 
-        if (!response.ok) {
-          const errorJson = await response.json().catch(() => ({}));
-          lastErrorMsg = errorJson.error?.message || `HTTP ${response.status}: ${response.statusText}`;
-          continue;
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(payload),
+          });
+
+          if (!response.ok) {
+            const errorJson = await response.json().catch(() => ({}));
+            lastErrorMsg = errorJson.error?.message || `HTTP ${response.status}: ${response.statusText}`;
+            continue;
+          }
+
+          const data = await response.json();
+          const candidate = data.candidates?.[0];
+          const text = candidate?.content?.parts?.[0]?.text;
+
+          if (text) {
+            storage.set(CACHED_MODEL_STORAGE, model);
+            return text.trim();
+          }
+        } catch (err: any) {
+          lastErrorMsg = err.message || 'Network request failed';
         }
-
-        const data = await response.json();
-        const candidate = data.candidates?.[0];
-        const text = candidate?.content?.parts?.[0]?.text;
-
-        if (text) {
-          return text.trim();
-        }
-      } catch (err: any) {
-        lastErrorMsg = err.message || 'Network request failed';
       }
     }
 
-    throw new Error(lastErrorMsg || `Could not generate content with model ${model}.`);
+    throw new Error(lastErrorMsg || `Could not generate content with Gemini models.`);
   },
 };
