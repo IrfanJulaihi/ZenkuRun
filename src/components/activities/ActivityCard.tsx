@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Activity } from '../../types/activity';
 import { RunningShoe } from '../../types/gear';
 import { WORKOUT_TYPES } from '../../utils/constants';
@@ -8,7 +8,23 @@ import {
   formatDurationHuman,
   formatPace,
 } from '../../utils/formatters';
-import { Heart, Timer, Zap, Edit2, Trash2, Gauge, Compass, Tag } from 'lucide-react';
+import { generateActivityCoachInsight } from '../../services/activityCoachFeedback';
+import {
+  Heart,
+  Timer,
+  Zap,
+  Edit2,
+  Trash2,
+  Gauge,
+  Compass,
+  Tag,
+  Sparkles,
+  ChevronDown,
+  ChevronUp,
+  ShieldAlert,
+  ArrowRight,
+  Droplet,
+} from 'lucide-react';
 
 interface ActivityCardProps {
   activity: Activity;
@@ -23,12 +39,15 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   onDelete,
   shoes = [],
 }) => {
+  const [isCoachExpanded, setIsCoachExpanded] = useState(true);
+
   const typeInfo = WORKOUT_TYPES[activity.workoutType] || WORKOUT_TYPES.easy;
   const pace = formatPace(activity.distanceKm, activity.durationSeconds);
   const duration = formatDurationHuman(activity.durationSeconds);
   const dateFormatted = formatActivityDate(activity.date);
 
   const shoeUsed = activity.shoeId ? shoes.find((s) => s.id === activity.shoeId) : null;
+  const coachInsight = generateActivityCoachInsight(activity);
 
   return (
     <div className="bg-[#12151B] border border-zinc-800/80 rounded-2xl p-4 sm:p-5 shadow-lg hover:border-zinc-700/80 transition group relative">
@@ -114,7 +133,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
 
       {/* Secondary Biometrics / Notes */}
       {(activity.avgHeartRate || activity.cadence || activity.notes) && (
-        <div className="pt-1 text-xs space-y-1.5 border-t border-zinc-800/50">
+        <div className="pt-1 text-xs space-y-1.5 border-t border-zinc-800/50 mb-3">
           <div className="flex items-center gap-4 text-zinc-400">
             {activity.avgHeartRate && (
               <span className="flex items-center gap-1 font-mono">
@@ -131,12 +150,90 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           </div>
 
           {activity.notes && (
-            <p className="text-zinc-300 text-xs italic bg-zinc-800/40 p-2 rounded-lg line-clamp-2">
+            <p className="text-zinc-300 text-xs italic bg-zinc-800/40 p-2.5 rounded-xl border border-zinc-800/60">
               "{activity.notes}"
             </p>
           )}
         </div>
       )}
+
+      {/* Coach Zenku AI Feedback & Next Steps Prescription (Requirement) */}
+      <div className="mt-3 rounded-xl bg-gradient-to-br from-[#090B0E] via-[#10141D] to-[#0A0C10] border border-[#CCFF00]/25 overflow-hidden shadow-md">
+        {/* Coach Header Bar */}
+        <div
+          onClick={() => setIsCoachExpanded(!isCoachExpanded)}
+          className="px-3 py-2.5 bg-zinc-900/60 flex items-center justify-between cursor-pointer select-none hover:bg-zinc-850 transition"
+        >
+          <div className="flex items-center gap-2">
+            <div className="w-5 h-5 rounded-md bg-[#CCFF00]/15 border border-[#CCFF00]/40 flex items-center justify-center text-[#CCFF00]">
+              <Sparkles className="w-3 h-3" />
+            </div>
+            <div>
+              <span className="text-xs font-black tracking-tight text-white flex items-center gap-1.5">
+                Coach Zenku AI Feedback
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#CCFF00]/10 border border-[#CCFF00]/30 text-[#CCFF00] font-mono">
+              {coachInsight.suggestedNextLabel}
+            </span>
+            <button
+              type="button"
+              className="text-zinc-400 hover:text-white transition"
+              aria-label="Toggle Coach details"
+            >
+              {isCoachExpanded ? (
+                <ChevronUp className="w-4 h-4 text-zinc-400" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-zinc-400" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Coach Insight Body */}
+        {isCoachExpanded && (
+          <div className="p-3.5 space-y-3 text-xs border-t border-zinc-800/70">
+            {/* Headline & Feedback */}
+            <div>
+              <h5 className="font-bold text-[#CCFF00] text-xs mb-1 flex items-center gap-1.5">
+                <ShieldAlert className="w-3.5 h-3.5 text-[#CCFF00]" />
+                {coachInsight.headline}
+              </h5>
+              <p className="text-zinc-300 text-[11px] sm:text-xs leading-relaxed">
+                {coachInsight.feedback}
+              </p>
+            </div>
+
+            {/* Action Grid: What to do right now vs What to prepare for next */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              {/* Action 1: Immediate Recovery */}
+              <div className="p-2.5 rounded-lg bg-[#141822] border border-zinc-800">
+                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-sky-400 mb-1">
+                  <Droplet className="w-3 h-3" />
+                  <span>Immediate Action Right Now</span>
+                </div>
+                <p className="text-[11px] text-zinc-300 leading-snug">
+                  {coachInsight.immediateAction}
+                </p>
+              </div>
+
+              {/* Action 2: Next Workout Preparation */}
+              <div className="p-2.5 rounded-lg bg-[#141822] border border-zinc-800">
+                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#CCFF00] mb-1">
+                  <ArrowRight className="w-3 h-3" />
+                  <span>How to Prepare for Next</span>
+                </div>
+                <p className="text-[11px] text-zinc-300 leading-snug">
+                  {coachInsight.nextPreparation}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
