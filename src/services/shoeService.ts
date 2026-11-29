@@ -1,6 +1,7 @@
 import { RunningShoe, ShoeFormData } from '../types/gear';
 import { Activity } from '../types/activity';
 import { storage, STORAGE_KEYS } from './storage';
+import { d1SyncService } from './d1SyncService';
 
 export const shoeService = {
   async getShoes(): Promise<RunningShoe[]> {
@@ -56,6 +57,7 @@ export const shoeService = {
 
     const updated = [newShoe, ...list];
     storage.set(STORAGE_KEYS.SHOES, updated);
+    d1SyncService.scheduleAutoSync();
     return newShoe;
   },
 
@@ -80,6 +82,7 @@ export const shoeService = {
 
     list[index] = updatedShoe;
     storage.set(STORAGE_KEYS.SHOES, list);
+    d1SyncService.scheduleAutoSync();
     return updatedShoe;
   },
 
@@ -88,6 +91,7 @@ export const shoeService = {
     const filtered = list.filter((s) => s.id !== id);
     if (filtered.length === list.length) return false;
     storage.set(STORAGE_KEYS.SHOES, filtered);
+    d1SyncService.scheduleAutoSync();
     return true;
   },
 };

@@ -4,6 +4,8 @@ import { RecoveryCheckIn } from '../types/recovery';
 import { RunningShoe } from '../types/gear';
 import { WeeklyPlan } from '../types/planner';
 
+export type SyncState = 'idle' | 'syncing' | 'synced' | 'offline' | 'error';
+
 export interface SyncResult {
   success: boolean;
   message: string;
@@ -13,7 +15,64 @@ export interface SyncResult {
   timestamp?: string;
 }
 
+type SyncListener = (state: SyncState, message?: string) => void;
+
+let autoSyncTimeout: any = null;
+let currentSyncState: SyncState = 'idle';
+const syncListeners: Set<SyncListener> = new Set();
+
 export const d1SyncService = {
+  subscribe(listener: SyncListener): () => void {
+    syncListeners.add(listener);
+    listener(currentSyncState);
+    return () => syncListeners.delete(listener);
+  },
+
+  notify(state: SyncState, message?: string) {
+    currentSyncState = state;
+    syncListeners.forEach((l) => l(state, message));
+  },
+
+  getSyncState(): SyncState {
+    return currentSyncState;
+  },
+
+  getLastSyncTime(): string | null {
+    return localStorage.getItem('zenkurun_last_d1_sync');
+  },
+
+  /**
+   * Triggers a debounced background sync (waits 800ms after last local edit)
+   */
+  scheduleAutoSync(): void {
+    if (!navigator.onLine) {
+      this.notify('offline', 'Offline (changes stored locally)');
+      return;
+    }
+
+    if (autoSyncTimeout) {
+      clearTimeout(autoSyncTimeout);
+    }
+
+    this.notify('idle', 'Queued for cloud sync...');
+
+    autoSyncTimeout = setTimeout(async () => {
+      this.notify('syncing', 'Syncing changes to Cloudflare D1...');
+      const res = await this.pushLocalToD1();
+      if (res.success) {
+        this.notify('synced', `Saved to Cloud (${res.timestamp})`);
+        // Reset to idle after 4 seconds
+        setTimeout(() => {
+          if (currentSyncState === 'synced') {
+            this.notify('idle');
+          }
+        }, 4000);
+      } else {
+        this.notify('error', res.message);
+      }
+    }, 800);
+  },
+
   /**
    * Pushes all LocalStorage data to the Cloudflare D1 Database via /api/sync
    */
@@ -40,7 +99,6 @@ export const d1SyncService = {
         throw new Error(errorData.error || `HTTP ${response.status}: Failed to sync to D1`);
       }
 
-      const result = await response.json();
       const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       localStorage.setItem('zenkurun_last_d1_sync', new Date().toISOString());
 
@@ -56,7 +114,7 @@ export const d1SyncService = {
       console.warn('Cloudflare D1 push error:', err);
       return {
         success: false,
-        message: err.message || 'Could not connect to Cloudflare D1 API. Ensure you are running on your Cloudflare URL.',
+        message: err.message || 'Could not connect to Cloudflare D1 API.',
       };
     }
   },
@@ -143,7 +201,7 @@ export const d1SyncService = {
         sleepHours: db.sleep_hours,
         sleepQuality: db.sleep_quality,
         muscleSoreness: db.muscle_soreness,
-        sorenessAreas: JSON.parse(db.soreness_areas || '[]'),
+        sorenessAreas: typeof db.soreness_areas === 'string' ? JSON.parse(db.soreness_areas || '[]') : db.soreness_areas || [],
         energyLevel: db.energy_level,
         mentalReadiness: db.mental_readiness,
         restingHeartRate: db.resting_heart_rate ?? undefined,
@@ -160,14 +218,28 @@ export const d1SyncService = {
       });
       storage.set(STORAGE_KEYS.RECOVERY, mergedRecovery);
 
+      // Weekly plan
+      if (cloudData.weeklyPlan) {
+        const dbPlan = cloudData.weeklyPlan;
+        const incomingPlan: WeeklyPlan = {
+          id: dbPlan.id,
+          weekStartDate: dbPlan.week_start_date,
+          name: dbPlan.name,
+          focus: dbPlan.focus,
+          workouts: typeof dbPlan.workouts === 'string' ? JSON.parse(dbPlan.workouts || '[]') : dbPlan.workouts || [],
+        };
+        storage.set(STORAGE_KEYS.WEEKLY_PLAN, incomingPlan);
+      }
+
       const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       localStorage.setItem('zenkurun_last_d1_sync', new Date().toISOString());
 
       return {
         success: true,
-        message: `Successfully downloaded and merged ${incomingActivities.length} runs, ${incomingShoes.length} shoes from Cloudflare D1!`,
-        activitiesCount: mergedActivities.length,
-        shoesCount: mergedShoes.length,
+        message: `Restored ${incomingActivities.length} runs, ${incomingRecovery.length} check-ins, ${incomingShoes.length} shoes from Cloudflare D1`,
+        activitiesCount: incomingActivities.length,
+        recoveryCount: incomingRecovery.length,
+        shoesCount: incomingShoes.length,
         timestamp: nowStr,
       };
     } catch (err: any) {

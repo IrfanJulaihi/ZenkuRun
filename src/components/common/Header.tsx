@@ -1,7 +1,8 @@
 import React from 'react';
-import { Activity as ActivityIcon, Plus, BatteryCharging, Zap, Cloud, RefreshCw } from 'lucide-react';
+import { Activity as ActivityIcon, Plus, BatteryCharging, Zap, Cloud, RefreshCw, CheckCircle2, AlertCircle, WifiOff } from 'lucide-react';
 import { APP_NAME, APP_CREATOR } from '../../utils/constants';
 import { RecoveryCheckIn } from '../../types/recovery';
+import { SyncState } from '../../services/d1SyncService';
 
 interface HeaderProps {
   onOpenLogModal: () => void;
@@ -9,6 +10,8 @@ interface HeaderProps {
   onNavigateToRecovery: () => void;
   onSyncD1?: () => void;
   isSyncing?: boolean;
+  syncState?: SyncState;
+  syncMessage?: string;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -17,6 +20,8 @@ export const Header: React.FC<HeaderProps> = ({
   onNavigateToRecovery,
   onSyncD1,
   isSyncing = false,
+  syncState = 'idle',
+  syncMessage,
 }) => {
   const readiness = latestRecovery ? latestRecovery.readinessScore : null;
 
@@ -77,20 +82,46 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Right Actions */}
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Cloudflare D1 Quick Sync Button */}
+          {/* Cloud Auto-Sync Live Status Pill */}
           {onSyncD1 && (
             <button
               onClick={onSyncD1}
-              disabled={isSyncing}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold bg-zinc-850 hover:bg-zinc-800 text-zinc-300 border border-zinc-750 transition disabled:opacity-50"
-              title="Sync local data with Cloudflare D1"
+              disabled={isSyncing || syncState === 'syncing'}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold transition border ${
+                syncState === 'syncing' || isSyncing
+                  ? 'bg-[#CCFF00]/10 border-[#CCFF00]/40 text-[#CCFF00]'
+                  : syncState === 'synced'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                  : syncState === 'offline'
+                  ? 'bg-zinc-800 border-zinc-700 text-zinc-400'
+                  : syncState === 'error'
+                  ? 'bg-rose-500/10 border-rose-500/30 text-rose-400'
+                  : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border-zinc-700/80'
+              }`}
+              title={syncMessage || 'Auto-Sync Active with Cloudflare D1'}
             >
-              {isSyncing ? (
+              {syncState === 'syncing' || isSyncing ? (
                 <RefreshCw className="w-3.5 h-3.5 text-[#CCFF00] animate-spin" />
+              ) : syncState === 'synced' ? (
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+              ) : syncState === 'offline' ? (
+                <WifiOff className="w-3.5 h-3.5 text-zinc-400" />
+              ) : syncState === 'error' ? (
+                <AlertCircle className="w-3.5 h-3.5 text-rose-400" />
               ) : (
                 <Cloud className="w-3.5 h-3.5 text-[#CCFF00]" />
               )}
-              <span className="hidden sm:inline">{isSyncing ? 'Syncing...' : 'Sync D1'}</span>
+              <span className="hidden sm:inline">
+                {syncState === 'syncing' || isSyncing
+                  ? 'Syncing...'
+                  : syncState === 'synced'
+                  ? 'Cloud Synced'
+                  : syncState === 'offline'
+                  ? 'Offline'
+                  : syncState === 'error'
+                  ? 'Sync Issue'
+                  : 'Cloud D1'}
+              </span>
             </button>
           )}
 

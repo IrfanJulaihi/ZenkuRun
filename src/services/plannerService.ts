@@ -1,6 +1,7 @@
 import { PlannedWorkout, WeeklyPlan } from '../types/planner';
 import { DEFAULT_HM_PLAN_WORKOUTS } from '../utils/constants';
 import { storage, STORAGE_KEYS } from './storage';
+import { d1SyncService } from './d1SyncService';
 
 /**
  * Returns the Monday of current week formatted as YYYY-MM-DD
@@ -40,6 +41,7 @@ export const plannerService = {
 
   async saveWeeklyPlan(plan: WeeklyPlan): Promise<WeeklyPlan> {
     storage.set(STORAGE_KEYS.WEEKLY_PLAN, plan);
+    d1SyncService.scheduleAutoSync();
     return plan;
   },
 
@@ -54,6 +56,7 @@ export const plannerService = {
 
     const updatedPlan = { ...plan, workouts: updatedWorkouts };
     storage.set(STORAGE_KEYS.WEEKLY_PLAN, updatedPlan);
+    d1SyncService.scheduleAutoSync();
     return updatedPlan;
   },
 
@@ -68,6 +71,7 @@ export const plannerService = {
 
     const updatedPlan = { ...plan, workouts: updatedWorkouts };
     storage.set(STORAGE_KEYS.WEEKLY_PLAN, updatedPlan);
+    d1SyncService.scheduleAutoSync();
     return updatedPlan;
   },
 

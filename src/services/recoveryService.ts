@@ -1,6 +1,7 @@
 import { RecoveryCheckIn } from '../types/recovery';
 import { calculateReadinessScore } from '../utils/calculations';
 import { storage, STORAGE_KEYS } from './storage';
+import { d1SyncService } from './d1SyncService';
 
 /**
  * Recovery Check-in Service (Supabase-ready Async Interface)
@@ -46,6 +47,7 @@ export const recoveryService = {
       };
       list[existingIndex] = updated;
       storage.set(STORAGE_KEYS.RECOVERY, list);
+      d1SyncService.scheduleAutoSync();
       return updated;
     } else {
       // Create new check-in
@@ -57,6 +59,7 @@ export const recoveryService = {
       };
       const updated = [newItem, ...list];
       storage.set(STORAGE_KEYS.RECOVERY, updated);
+      d1SyncService.scheduleAutoSync();
       return newItem;
     }
   },
@@ -66,6 +69,7 @@ export const recoveryService = {
     const filtered = list.filter((c) => c.id !== id);
     if (filtered.length === list.length) return false;
     storage.set(STORAGE_KEYS.RECOVERY, filtered);
+    d1SyncService.scheduleAutoSync();
     return true;
   },
 };

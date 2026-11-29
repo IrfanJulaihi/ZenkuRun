@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useActivities } from './hooks/useActivities';
 import { useRecovery } from './hooks/useRecovery';
 import { usePlanner } from './hooks/usePlanner';
@@ -20,7 +20,7 @@ import { GearShoesView } from './components/gear/GearShoesView';
 import { InstallPwaPrompt } from './components/common/InstallPwaPrompt';
 import { Modal } from './components/common/Modal';
 import { storage } from './services/storage';
-import { d1SyncService } from './services/d1SyncService';
+import { d1SyncService, SyncState } from './services/d1SyncService';
 import { Database, Download, Upload, ShieldCheck, Cloud, Server, RefreshCw, CheckCircle2, ArrowUpCircle, ArrowDownCircle, MessageSquare, Bot } from 'lucide-react';
 import { SUPABASE_SQL_SCHEMA } from './services/supabaseClient';
 
@@ -33,7 +33,52 @@ export default function App() {
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatusMessage, setSyncStatusMessage] = useState<string | null>(null);
+  const [syncState, setSyncState] = useState<SyncState>('idle');
   const [isFloatingChatOpen, setIsFloatingChatOpen] = useState(false);
+
+  // Subscribe to real-time Cloudflare D1 auto-sync notifications and network events
+  useEffect(() => {
+    const unsubscribe = d1SyncService.subscribe((state, msg) => {
+      setSyncState(state);
+      if (msg) {
+        setSyncStatusMessage(msg);
+        if (state === 'synced' || state === 'idle') {
+          setTimeout(() => setSyncStatusMessage(null), 4000);
+        }
+      }
+    });
+
+    const handleOnline = () => {
+      // Reconnected to internet, trigger auto-sync
+      d1SyncService.scheduleAutoSync();
+    };
+
+    const handleOffline = () => {
+      setSyncState('offline');
+      setSyncStatusMessage('Offline mode — runs will sync when connection returns');
+      setTimeout(() => setSyncStatusMessage(null), 5000);
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    // Initial background pull on load if running on live domain
+    if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+      d1SyncService.pullD1ToLocal().then((res) => {
+        if (res.success && (res.activitiesCount || 0) > 0) {
+          reloadActivities();
+          reloadRecovery();
+          reloadShoes();
+        }
+      });
+    }
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   // Core Activity Tracking Hook
   const {
@@ -186,13 +231,15 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#0B0C0E] text-[#F4F1EA] flex flex-col font-sans selection:bg-[#CCFF00] selection:text-black">
-      {/* App Header */}
+      {/* App Header with Live Auto-Sync Status */}
       <Header
         onOpenLogModal={handleOpenNewLog}
         latestRecovery={latestCheckIn}
         onNavigateToRecovery={() => setActiveTab('recovery')}
         onSyncD1={handlePushToD1}
         isSyncing={isSyncing}
+        syncState={syncState}
+        syncMessage={syncStatusMessage || undefined}
       />
 
       {/* Sync Status Banner */}

@@ -1,5 +1,6 @@
 import { Activity } from '../types/activity';
 import { storage, STORAGE_KEYS } from './storage';
+import { d1SyncService } from './d1SyncService';
 
 /**
  * Activity Data Service (Supabase-ready Async Interface)
@@ -28,6 +29,7 @@ export const activityService = {
 
     const updated = [newActivity, ...list];
     storage.set(STORAGE_KEYS.ACTIVITIES, updated);
+    d1SyncService.scheduleAutoSync();
     return newActivity;
   },
 
@@ -46,6 +48,7 @@ export const activityService = {
 
     list[index] = updatedItem;
     storage.set(STORAGE_KEYS.ACTIVITIES, list);
+    d1SyncService.scheduleAutoSync();
     return updatedItem;
   },
 
@@ -54,6 +57,7 @@ export const activityService = {
     const filtered = list.filter((a) => a.id !== id);
     if (filtered.length === list.length) return false;
     storage.set(STORAGE_KEYS.ACTIVITIES, filtered);
+    d1SyncService.scheduleAutoSync();
     return true;
   },
 };
