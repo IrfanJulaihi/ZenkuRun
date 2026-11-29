@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { CoachingRecommendation } from '../../services/coachEngine';
 import type { WorkoutType } from '../../types/activity';
 import { WORKOUT_TYPES } from '../../utils/constants';
-import { Sparkles, AlertTriangle, ShieldCheck, ArrowRight, Zap, Target, Calendar } from 'lucide-react';
+import { Sparkles, AlertTriangle, ShieldCheck, ArrowRight, Zap, Target, Calendar, BookOpen, ExternalLink, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface CoachRecommendationsViewProps {
   recommendation: CoachingRecommendation;
@@ -15,6 +15,8 @@ export const CoachRecommendationsView: React.FC<CoachRecommendationsViewProps> =
   onOpenLogModal,
   onNavigateToRecovery,
 }) => {
+  const [showSources, setShowSources] = useState(false);
+
   const typeInfo =
     recommendation.workoutType !== 'rest'
       ? WORKOUT_TYPES[recommendation.workoutType as WorkoutType]
@@ -209,6 +211,109 @@ export const CoachRecommendationsView: React.FC<CoachRecommendationsViewProps> =
             </button>
           )}
         </div>
+      </div>
+
+      {/* Scientific Methodology & Sources Section */}
+      <div className="bg-[#12151B] border border-zinc-800 rounded-2xl p-5 shadow-xl">
+        <button
+          onClick={() => setShowSources(!showSources)}
+          className="w-full flex items-center justify-between text-left group"
+        >
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-[#CCFF00]/10 border border-[#CCFF00]/20 text-[#CCFF00]">
+              <BookOpen className="w-4 h-4" />
+            </div>
+            <div>
+              <h4 className="text-sm font-bold text-white group-hover:text-[#CCFF00] transition">
+                Scientific Sources & Coaching Algorithm
+              </h4>
+              <p className="text-[11px] text-zinc-400">
+                Where Coach Zenku's prescriptions, load calculations, and pacing science originate from
+              </p>
+            </div>
+          </div>
+          <div className="text-zinc-500 group-hover:text-white transition">
+            {showSources ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+          </div>
+        </button>
+
+        {showSources && (
+          <div className="mt-4 pt-4 border-t border-zinc-800/80 space-y-4 text-xs text-zinc-300">
+            {/* Source 1 */}
+            <div className="bg-[#090B0E] p-3.5 rounded-xl border border-zinc-800 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-[#CCFF00] text-xs">
+                  1. Acute:Chronic Workload Ratio (ACWR) Model
+                </span>
+                <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">
+                  Injury Prevention
+                </span>
+              </div>
+              <p className="text-zinc-400 text-[11px] leading-relaxed">
+                <strong>Primary Research:</strong> Dr. Tim Gabbett, <em>British Journal of Sports Medicine (BJSM, 2016)</em>:
+                "The training—injury prevention paradox: should athletes be training smarter and harder?"
+              </p>
+              <p className="text-zinc-300 text-[11px] leading-relaxed">
+                <strong>How Zenku uses it:</strong> Compares your 7-day fatigue load against your 28-day chronic fitness baseline.
+                The algorithm automatically downscales volume or prescribes active recovery whenever your ACWR ratio exceeds <strong className="text-rose-400">1.35 – 1.50</strong> (the injury danger zone).
+              </p>
+            </div>
+
+            {/* Source 2 */}
+            <div className="bg-[#090B0E] p-3.5 rounded-xl border border-zinc-800 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-[#CCFF00] text-xs">
+                  2. 80/20 Polarized & Threshold Training Physiology
+                </span>
+                <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">
+                  Aerobic Capacity
+                </span>
+              </div>
+              <p className="text-zinc-400 text-[11px] leading-relaxed">
+                <strong>Primary Research:</strong> Dr. Stephen Seiler (University of Agder, Norway) & Matt Fitzgerald (<em>80/20 Running</em>, 2014).
+              </p>
+              <p className="text-zinc-300 text-[11px] leading-relaxed">
+                <strong>How Zenku uses it:</strong> 80% of weekly volume is restricted to <strong className="text-rose-400">Zone 2 Heart Rate (135–148 bpm)</strong> to trigger mitochondrial biogenesis and capillary growth without accumulating deep autonomic fatigue. The remaining 20% targets <strong className="text-[#CCFF00]">Lactate Threshold (Zone 4)</strong> and <strong className="text-amber-400">VO2 Max (Zone 5)</strong>.
+              </p>
+            </div>
+
+            {/* Source 3 */}
+            <div className="bg-[#090B0E] p-3.5 rounded-xl border border-zinc-800 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-[#CCFF00] text-xs">
+                  3. Peter Riegel Endurance Race Predictor Formula
+                </span>
+                <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">
+                  Target Math
+                </span>
+              </div>
+              <p className="text-zinc-400 text-[11px] leading-relaxed">
+                <strong>Primary Research:</strong> Peter Riegel, <em>Runner's World</em> (1977 / 1981): <code className="text-[#CCFF00] font-mono">T2 = T1 × (D2 / D1)^1.06</code>.
+              </p>
+              <p className="text-zinc-300 text-[11px] leading-relaxed">
+                <strong>How Zenku uses it:</strong> Calculates your projected Half-Marathon finish time and paces based on your genuine recent 5K, 10K, or longest run benchmarks, calibrating your required <strong className="text-[#CCFF00]">5:13 /km</strong> split milestones.
+              </p>
+            </div>
+
+            {/* Source 4 */}
+            <div className="bg-[#090B0E] p-3.5 rounded-xl border border-zinc-800 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-[#CCFF00] text-xs">
+                  4. Hooper-Mackinnon Subjective Recovery & Muscle Biomarkers
+                </span>
+                <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">
+                  Daily Check-in
+                </span>
+              </div>
+              <p className="text-zinc-400 text-[11px] leading-relaxed">
+                <strong>Primary Research:</strong> Hooper & Mackinnon (1995), <em>Journal of Sports Sciences</em>: Validated subjective sleep quality, muscle soreness, and psychological fatigue indices against plasma creatine kinase.
+              </p>
+              <p className="text-zinc-300 text-[11px] leading-relaxed">
+                <strong>How Zenku uses it:</strong> Daily check-in inputs (sleep hours, soreness rating 1–10, resting HR) adjust workout intensity in real time. If targeted muscle soreness is high (e.g. calves or hamstrings), explosive interval workouts are safely downgraded to recovery flush runs.
+              </p>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

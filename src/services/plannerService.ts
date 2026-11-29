@@ -81,23 +81,23 @@ export const plannerService = {
       name = 'Aerobic Base Building';
       focus = 'Aerobic Capacity & Injury Prevention';
       workouts = [
-        { id: 'bb-1', dayIndex: 0, title: 'Rest & Mobility', workoutType: 'rest', description: 'Core and stretching.', isCompleted: false },
-        { id: 'bb-2', dayIndex: 1, title: 'Easy Run', workoutType: 'easy', targetDistanceKm: 6, targetDurationMinutes: 38, targetPace: '6:15 /km', description: 'Gentle conversational run.', isCompleted: false },
-        { id: 'bb-3', dayIndex: 2, title: 'Easy Run + Strides', workoutType: 'easy', targetDistanceKm: 7, targetDurationMinutes: 44, targetPace: '6:10 /km', description: 'Easy base run with 5 x 100m strides.', isCompleted: false },
-        { id: 'bb-4', dayIndex: 3, title: 'Cross Train', workoutType: 'cross_train', description: 'Low-impact cycling or swimming.', isCompleted: false },
-        { id: 'bb-5', dayIndex: 4, title: 'Aerobic Hill Sprints', workoutType: 'hills', targetDistanceKm: 5, targetDurationMinutes: 30, description: 'Easy warm up with 6 x 30s hill charges.', isCompleted: false },
-        { id: 'bb-6', dayIndex: 5, title: 'Active Recovery', workoutType: 'recovery', targetDistanceKm: 4, targetDurationMinutes: 26, description: 'Super light recovery run.', isCompleted: false },
-        { id: 'bb-7', dayIndex: 6, title: 'Steady Long Run', workoutType: 'long_run', targetDistanceKm: 12, targetDurationMinutes: 75, targetPace: '6:15 /km', description: 'Continuous steady aerobic volume.', isCompleted: false },
+        { id: 'bb-1', dayIndex: 0, title: 'Rest & Mobility', workoutType: 'rest', targetHeartRate: '< 110 bpm', targetZone: 'Zone 1 Recovery', description: 'Core and stretching.', isCompleted: false },
+        { id: 'bb-2', dayIndex: 1, title: 'Easy Run', workoutType: 'easy', targetDistanceKm: 6, targetDurationMinutes: 38, targetPace: '6:15 /km', targetHeartRate: '135 - 148 bpm (Zone 2)', targetZone: 'Zone 2 Aerobic', description: 'Gentle conversational run.', isCompleted: false },
+        { id: 'bb-3', dayIndex: 2, title: 'Easy Run + Strides', workoutType: 'easy', targetDistanceKm: 7, targetDurationMinutes: 44, targetPace: '6:10 /km', targetHeartRate: '138 - 150 bpm', targetZone: 'Zone 2 Aerobic', description: 'Easy base run with 5 x 100m strides.', isCompleted: false },
+        { id: 'bb-4', dayIndex: 3, title: 'Cross Train', workoutType: 'cross_train', targetHeartRate: '120 - 135 bpm', targetZone: 'Zone 1-2', description: 'Low-impact cycling or swimming.', isCompleted: false },
+        { id: 'bb-5', dayIndex: 4, title: 'Aerobic Hill Sprints', workoutType: 'hills', targetDistanceKm: 5, targetDurationMinutes: 30, targetPace: '5:20 uphill /km', targetHeartRate: '165 - 178 bpm', targetZone: 'Zone 4-5 Power', description: 'Easy warm up with 6 x 30s hill charges.', isCompleted: false },
+        { id: 'bb-6', dayIndex: 5, title: 'Active Recovery', workoutType: 'recovery', targetDistanceKm: 4, targetDurationMinutes: 26, targetPace: '6:30 /km', targetHeartRate: '< 130 bpm', targetZone: 'Zone 1 Flush', description: 'Super light recovery run.', isCompleted: false },
+        { id: 'bb-7', dayIndex: 6, title: 'Steady Long Run', workoutType: 'long_run', targetDistanceKm: 12, targetDurationMinutes: 75, targetPace: '6:15 /km', targetHeartRate: '138 - 152 bpm (Zone 2)', targetZone: 'Zone 2 Base', description: 'Continuous steady aerobic volume.', isCompleted: false },
       ];
     } else if (preset === 'taper_recovery') {
       name = 'Race Week Taper & Recovery';
       focus = 'Muscle Freshness & Race Day Peaking';
       workouts = [
-        { id: 'tr-1', dayIndex: 0, title: 'Complete Rest', workoutType: 'rest', description: 'Sleep and hydration focus.', isCompleted: false },
-        { id: 'tr-2', dayIndex: 1, title: 'Shakeout Run', workoutType: 'easy', targetDistanceKm: 5, targetDurationMinutes: 30, targetPace: '6:00 /km', description: 'Maintain leg turnover without fatigue.', isCompleted: false },
-        { id: 'tr-3', dayIndex: 2, title: 'Tune-up Strides', workoutType: 'easy', targetDistanceKm: 4, targetDurationMinutes: 24, targetPace: '5:45 /km', description: 'Easy run with 4 relaxed race-pace strides.', isCompleted: false },
-        { id: 'tr-4', dayIndex: 3, title: 'Rest & Stretch', workoutType: 'rest', description: 'Legs up, carbohydrate loading.', isCompleted: false },
-        { id: 'tr-5', dayIndex: 4, title: 'Pre-Race Activation', workoutType: 'recovery', targetDistanceKm: 3, targetDurationMinutes: 18, targetPace: '6:00 /km', description: 'Loosen up legs and check race gear.', isCompleted: false },
+        { id: 'tr-1', dayIndex: 0, title: 'Complete Rest', workoutType: 'rest', targetHeartRate: '< 100 bpm', targetZone: 'Rest', description: 'Sleep and hydration focus.', isCompleted: false },
+        { id: 'tr-2', dayIndex: 1, title: 'Shakeout Run', workoutType: 'easy', targetDistanceKm: 5, targetDurationMinutes: 30, targetPace: '6:00 /km', targetHeartRate: '130 - 142 bpm (Zone 2)', targetZone: 'Zone 2', description: 'Maintain leg turnover without fatigue.', isCompleted: false },
+        { id: 'tr-3', dayIndex: 2, title: 'Tune-up Strides', workoutType: 'easy', targetDistanceKm: 4, targetDurationMinutes: 24, targetPace: '5:45 /km', targetHeartRate: '135 - 155 bpm', targetZone: 'Zone 2-3', description: 'Easy run with 4 relaxed race-pace strides.', isCompleted: false },
+        { id: 'tr-4', dayIndex: 3, title: 'Rest & Stretch', workoutType: 'rest', targetHeartRate: '< 100 bpm', targetZone: 'Rest', description: 'Legs up, carbohydrate loading.', isCompleted: false },
+        { id: 'tr-5', dayIndex: 4, title: 'Pre-Race Activation', workoutType: 'recovery', targetDistanceKm: 3, targetDurationMinutes: 18, targetPace: '6:00 /km', targetHeartRate: '< 135 bpm', targetZone: 'Zone 1-2', description: 'Loosen up legs and check race gear.', isCompleted: false },
         { id: 'tr-6', dayIndex: 5, title: 'Rest & Mental Prep', workoutType: 'rest', description: 'Review pacing strategy (5:13 /km).', isCompleted: false },
         { id: 'tr-7', dayIndex: 6, title: 'RACE DAY: Half-Marathon 21.1K', workoutType: 'race', targetDistanceKm: 21.1, targetDurationMinutes: 110, targetPace: '5:13 /km', description: 'Sub-1:50 Target! Execute the 5:13/km pacing gameplan.', isCompleted: false },
       ];

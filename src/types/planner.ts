@@ -10,6 +10,8 @@ export interface PlannedWorkout {
   targetDistanceKm?: number;
   targetDurationMinutes?: number;
   targetPace?: string; // e.g. "5:13 /km"
+  targetHeartRate?: string; // e.g. "Zone 2 (135 - 148 bpm)" or "< 130 bpm"
+  targetZone?: string; // e.g. "Zone 2 - Aerobic", "Zone 4 - Threshold"
   description: string;
   isCompleted: boolean;
   completedActivityId?: string;

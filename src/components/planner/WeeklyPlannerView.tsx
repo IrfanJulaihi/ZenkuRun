@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { PlannedWorkout, WeeklyPlan } from '../../types/planner';
 import { WorkoutType } from '../../types/activity';
 import { WORKOUT_TYPES } from '../../utils/constants';
-import { CalendarDays, CheckCircle2, Circle, Edit3, RotateCcw, Target } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Circle, Edit3, RotateCcw, Target, Heart, Zap, Info } from 'lucide-react';
 import { Modal } from '../common/Modal';
 
 interface WeeklyPlannerViewProps {
@@ -25,7 +25,10 @@ export const WeeklyPlannerView: React.FC<WeeklyPlannerViewProps> = ({
   const [editDesc, setEditDesc] = useState('');
   const [editDist, setEditDist] = useState('');
   const [editPace, setEditPace] = useState('');
+  const [editHeartRate, setEditHeartRate] = useState('');
+  const [editZone, setEditZone] = useState('');
   const [presetDropdown, setPresetDropdown] = useState(false);
+  const [viewMode, setViewMode] = useState<'both' | 'pace' | 'hr'>('both');
 
   if (!plan) return null;
 
@@ -38,6 +41,8 @@ export const WeeklyPlannerView: React.FC<WeeklyPlannerViewProps> = ({
     setEditDesc(workout.description);
     setEditDist(workout.targetDistanceKm?.toString() || '');
     setEditPace(workout.targetPace || '');
+    setEditHeartRate(workout.targetHeartRate || '');
+    setEditZone(workout.targetZone || '');
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -48,6 +53,8 @@ export const WeeklyPlannerView: React.FC<WeeklyPlannerViewProps> = ({
       description: editDesc,
       targetDistanceKm: editDist ? parseFloat(editDist) : undefined,
       targetPace: editPace || undefined,
+      targetHeartRate: editHeartRate || undefined,
+      targetZone: editZone || undefined,
     });
     setEditingWorkout(null);
   };
@@ -111,23 +118,63 @@ export const WeeklyPlannerView: React.FC<WeeklyPlannerViewProps> = ({
         </div>
       </div>
 
-      {/* Weekly Progress Banner */}
-      <div className="bg-[#12151B] border border-zinc-800 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex-1">
-          <div className="flex justify-between items-center mb-1.5">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-              Weekly Completion
-            </span>
-            <span className="text-sm font-black font-mono text-[#CCFF00]">
-              {completedCount} / {plan.workouts.length} Sessions ({progressPercent}%)
-            </span>
+      {/* Weekly Progress Banner & Target Mode Filter */}
+      <div className="bg-[#12151B] border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex-1">
+            <div className="flex justify-between items-center mb-1.5">
+              <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                Weekly Completion
+              </span>
+              <span className="text-sm font-black font-mono text-[#CCFF00]">
+                {completedCount} / {plan.workouts.length} Sessions ({progressPercent}%)
+              </span>
+            </div>
+            <div className="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
+              <div
+                className="h-full bg-[#CCFF00] transition-all duration-500 rounded-full"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
           </div>
-          <div className="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
-            <div
-              className="h-full bg-[#CCFF00] transition-all duration-500 rounded-full"
-              style={{ width: `${progressPercent}%` }}
-            />
+
+          {/* Toggle View Mode: Pace, HR, or Both */}
+          <div className="flex items-center gap-1 bg-[#090B0E] p-1 rounded-xl border border-zinc-800/80 shrink-0">
+            <button
+              onClick={() => setViewMode('both')}
+              className={`px-3 py-1.5 text-[11px] font-bold rounded-lg transition ${
+                viewMode === 'both' ? 'bg-[#CCFF00] text-black shadow-md' : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              Both (Pace & HR)
+            </button>
+            <button
+              onClick={() => setViewMode('pace')}
+              className={`px-3 py-1.5 text-[11px] font-bold rounded-lg transition ${
+                viewMode === 'pace' ? 'bg-[#CCFF00] text-black shadow-md' : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              Pace Target
+            </button>
+            <button
+              onClick={() => setViewMode('hr')}
+              className={`px-3 py-1.5 text-[11px] font-bold rounded-lg transition ${
+                viewMode === 'hr' ? 'bg-[#CCFF00] text-black shadow-md' : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              Heart Rate Zone
+            </button>
           </div>
+        </div>
+
+        {/* Informative Guidance Banner */}
+        <div className="text-[11px] text-zinc-400 bg-black/40 rounded-xl p-3 border border-zinc-800/80 flex items-center justify-between flex-wrap gap-2">
+          <span>
+            💡 <strong className="text-zinc-200">How targets are prescribed:</strong> Easy & Long runs are guided by <strong className="text-rose-400">Heart Rate Zone 2 (135–148 bpm)</strong> for aerobic mitochondria. Speed & Tempo runs are anchored by <strong className="text-[#CCFF00]">Race Pace (5:05–5:13 /km)</strong> and <strong className="text-amber-400">Threshold HR (162–172 bpm)</strong>.
+          </span>
+          <span className="font-mono text-[10px] text-[#CCFF00] bg-[#CCFF00]/10 px-2 py-0.5 rounded border border-[#CCFF00]/20">
+            HM Goal: 21.1 km @ 5:13/km (1:49:59)
+          </span>
         </div>
       </div>
 
@@ -200,18 +247,33 @@ export const WeeklyPlannerView: React.FC<WeeklyPlannerViewProps> = ({
                       <p className="text-xs text-zinc-400 mt-1">{workout.description}</p>
                     )}
 
-                    {/* Targets */}
-                    {(workout.targetDistanceKm || workout.targetPace) && (
-                      <div className="flex items-center gap-3 mt-2 text-xs font-mono text-zinc-300">
+                    {/* Targets (Distance, Pace, Heart Rate) */}
+                    {(workout.targetDistanceKm || workout.targetPace || workout.targetHeartRate) && (
+                      <div className="flex flex-wrap items-center gap-2 mt-2.5 text-xs font-mono">
                         {workout.targetDistanceKm && (
-                          <span className="flex items-center gap-1 bg-[#090B0E] px-2 py-0.5 rounded border border-zinc-800">
+                          <span className="flex items-center gap-1 bg-[#090B0E] px-2.5 py-1 rounded-lg border border-zinc-800 text-zinc-300">
                             <Target className="w-3 h-3 text-[#CCFF00]" />
                             {workout.targetDistanceKm} km
                           </span>
                         )}
-                        {workout.targetPace && (
-                          <span className="bg-[#090B0E] px-2 py-0.5 rounded border border-zinc-800 text-[#CCFF00]">
-                            Target Pace: {workout.targetPace}
+
+                        {(viewMode === 'both' || viewMode === 'pace') && workout.targetPace && (
+                          <span className="flex items-center gap-1 bg-[#090B0E] px-2.5 py-1 rounded-lg border border-zinc-800 text-[#CCFF00]">
+                            <Zap className="w-3 h-3 text-[#CCFF00]" />
+                            Pace: {workout.targetPace}
+                          </span>
+                        )}
+
+                        {(viewMode === 'both' || viewMode === 'hr') && workout.targetHeartRate && (
+                          <span className="flex items-center gap-1 bg-[#090B0E] px-2.5 py-1 rounded-lg border border-zinc-800 text-rose-400">
+                            <Heart className="w-3 h-3 text-rose-400" />
+                            HR: {workout.targetHeartRate}
+                          </span>
+                        )}
+
+                        {workout.targetZone && (
+                          <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-zinc-800/80 text-zinc-400 border border-zinc-700/50">
+                            {workout.targetZone}
                           </span>
                         )}
                       </div>
@@ -253,19 +315,19 @@ export const WeeklyPlannerView: React.FC<WeeklyPlannerViewProps> = ({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1">Target Distance (km)</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  placeholder="e.g. 10"
-                  value={editDist}
-                  onChange={(e) => setEditDist(e.target.value)}
-                  className="w-full bg-[#181D26] border border-zinc-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#CCFF00]"
-                />
-              </div>
+            <div>
+              <label className="block text-xs font-semibold text-zinc-300 mb-1">Target Distance (km)</label>
+              <input
+                type="number"
+                step="0.1"
+                placeholder="e.g. 10"
+                value={editDist}
+                onChange={(e) => setEditDist(e.target.value)}
+                className="w-full bg-[#181D26] border border-zinc-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#CCFF00]"
+              />
+            </div>
 
+            <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-zinc-300 mb-1">Target Pace (e.g. 5:13 /km)</label>
                 <input
@@ -276,6 +338,28 @@ export const WeeklyPlannerView: React.FC<WeeklyPlannerViewProps> = ({
                   className="w-full bg-[#181D26] border border-zinc-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#CCFF00]"
                 />
               </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 mb-1">Target Heart Rate (bpm)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 135 - 148 bpm (Zone 2)"
+                  value={editHeartRate}
+                  onChange={(e) => setEditHeartRate(e.target.value)}
+                  className="w-full bg-[#181D26] border border-zinc-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#CCFF00]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-zinc-300 mb-1">Intensity Zone Label</label>
+              <input
+                type="text"
+                placeholder="e.g. Zone 2 - Aerobic Base"
+                value={editZone}
+                onChange={(e) => setEditZone(e.target.value)}
+                className="w-full bg-[#181D26] border border-zinc-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#CCFF00]"
+              />
             </div>
 
             <div>
