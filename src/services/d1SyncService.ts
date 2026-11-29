@@ -119,6 +119,7 @@ export const d1SyncService = {
         currentMileageKm: db.initial_mileage_km,
         isDefault: Boolean(db.is_default),
         isRetired: Boolean(db.is_retired),
+        imageUrl: db.image_url ?? undefined,
         purchaseDate: db.purchase_date ?? undefined,
         notes: db.notes ?? undefined,
         createdAt: db.created_at,

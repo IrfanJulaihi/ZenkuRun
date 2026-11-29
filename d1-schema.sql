@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS running_shoes (
   initial_mileage_km REAL NOT NULL DEFAULT 0,
   is_default INTEGER NOT NULL DEFAULT 0,
   is_retired INTEGER NOT NULL DEFAULT 0,
+  image_url TEXT,
   purchase_date TEXT,
   notes TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),

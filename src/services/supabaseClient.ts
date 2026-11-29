@@ -77,6 +77,23 @@ create table if not exists public.weekly_plans (
   updated_at timestamptz not null default now()
 );
 
+-- 4. Running Shoes & Gear
+create table if not exists public.running_shoes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete cascade,
+  name text not null,
+  brand text not null,
+  max_mileage_km numeric(6, 2) not null default 650,
+  initial_mileage_km numeric(6, 2) not null default 0,
+  is_default boolean not null default false,
+  is_retired boolean not null default false,
+  image_url text,
+  purchase_date date,
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 -- Enable Row Level Security (RLS)
 alter table public.activities enable row level security;
 alter table public.recovery_checkins enable row level security;

@@ -57,6 +57,31 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
     const data = await request.json() as any;
 
     // Batch or upsert if data is provided
+    if (data.shoes) {
+      const shoesToSave = Array.isArray(data.shoes) ? data.shoes : [data.shoes];
+      for (const s of shoesToSave) {
+        await env.DB.prepare(`
+          INSERT INTO running_shoes (id, name, brand, max_mileage_km, initial_mileage_km, is_default, is_retired, image_url, purchase_date, notes)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET
+            name = excluded.name,
+            brand = excluded.brand,
+            max_mileage_km = excluded.max_mileage_km,
+            initial_mileage_km = excluded.initial_mileage_km,
+            is_default = excluded.is_default,
+            is_retired = excluded.is_retired,
+            image_url = excluded.image_url,
+            purchase_date = excluded.purchase_date,
+            notes = excluded.notes,
+            updated_at = datetime('now')
+        `).bind(
+          s.id, s.name, s.brand, s.maxMileageKm, s.initialMileageKm || 0,
+          s.isDefault ? 1 : 0, s.isRetired ? 1 : 0, s.imageUrl || null,
+          s.purchaseDate || null, s.notes || null
+        ).run();
+      }
+    }
+
     if (data.activity) {
       const a = data.activity;
       await env.DB.prepare(`
