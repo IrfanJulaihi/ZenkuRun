@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { RecoveryCheckIn, SorenessArea } from '../../types/recovery';
 import { calculateReadinessScore } from '../../utils/calculations';
 import { HeartPulse, Moon, Zap, Activity as ActivityIcon, CheckCircle2, Trash2 } from 'lucide-react';
+import { BodyMuscleMap } from './BodyMuscleMap';
 
 interface RecoveryCheckInViewProps {
   checkIns: RecoveryCheckIn[];
@@ -223,10 +224,16 @@ export const RecoveryCheckInView: React.FC<RecoveryCheckInViewProps> = ({
               </div>
             </div>
 
+            {/* Interactive Anatomical Muscle Map Picture */}
+            <BodyMuscleMap
+              selectedAreas={sorenessAreas}
+              onToggleArea={toggleSorenessArea}
+            />
+
             {/* Targeted Soreness Tags */}
             <div>
               <span className="block text-xs font-semibold text-zinc-300 mb-2">
-                Targeted Soreness Areas (Tap to toggle)
+                Selected Muscle Groups (Tap to toggle)
               </span>
               <div className="flex flex-wrap gap-2">
                 {MUSCLE_AREAS.map((area) => {

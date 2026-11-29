@@ -2,7 +2,7 @@ import React from 'react';
 import type { CoachingRecommendation } from '../../services/coachEngine';
 import type { WorkoutType } from '../../types/activity';
 import { WORKOUT_TYPES } from '../../utils/constants';
-import { Sparkles, AlertTriangle, ShieldCheck, ArrowRight, Zap, Target } from 'lucide-react';
+import { Sparkles, AlertTriangle, ShieldCheck, ArrowRight, Zap, Target, Calendar } from 'lucide-react';
 
 interface CoachRecommendationsViewProps {
   recommendation: CoachingRecommendation;
@@ -102,17 +102,30 @@ export const CoachRecommendationsView: React.FC<CoachRecommendationsViewProps> =
       <div className="bg-gradient-to-br from-[#12151B] to-[#181D26] border-2 border-[#CCFF00]/30 rounded-2xl p-5 sm:p-6 shadow-2xl relative overflow-hidden">
         <div className="absolute top-0 right-0 w-48 h-48 bg-[#CCFF00]/5 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="flex items-center gap-2 mb-2">
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#CCFF00] text-black uppercase tracking-wider">
-            Today's Prescription
-          </span>
-          {typeInfo && (
-            <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${typeInfo.badgeBg} ${typeInfo.badgeText}`}
-            >
-              {typeInfo.label}
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#CCFF00] text-black uppercase tracking-wider">
+              Today's Prescription
             </span>
-          )}
+            {typeInfo && (
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${typeInfo.badgeBg} ${typeInfo.badgeText}`}
+              >
+                {typeInfo.label}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5 text-xs font-mono text-[#CCFF00] bg-black/40 px-2.5 py-1 rounded-lg border border-zinc-800">
+            <Calendar className="w-3.5 h-3.5 text-[#CCFF00]" />
+            <span>
+              {new Date().toLocaleDateString('en-US', {
+                weekday: 'short',
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+              })}
+            </span>
+          </div>
         </div>
 
         <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight mb-2">

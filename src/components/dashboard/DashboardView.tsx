@@ -16,6 +16,7 @@ import {
   Trophy,
   Footprints,
   Tag,
+  Calendar,
 } from 'lucide-react';
 import { NavTab } from '../common/Navigation';
 
@@ -155,11 +156,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Adaptive Coaching Snapshot */}
       <div className="bg-[#12151B] border border-zinc-800 hover:border-[#CCFF00]/40 rounded-2xl p-5 shadow-xl transition group">
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#CCFF00] text-black uppercase tracking-wider">
               Coach Zenku Recommendation
             </span>
+            <div className="flex items-center gap-1 text-[11px] font-mono text-zinc-400 bg-zinc-900/80 px-2 py-0.5 rounded border border-zinc-800">
+              <Calendar className="w-3 h-3 text-[#CCFF00]" />
+              <span>
+                {new Date().toLocaleDateString('en-US', {
+                  weekday: 'short',
+                  month: 'short',
+                  day: 'numeric',
+                })}
+              </span>
+            </div>
           </div>
           <button
             onClick={() => onNavigateTab('coach')}
