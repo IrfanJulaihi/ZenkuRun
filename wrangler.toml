@@ -2,12 +2,5 @@ name = "zenkurun"
 compatibility_date = "2024-11-01"
 pages_build_output_dir = "dist"
 
-# To enable Cloudflare D1 database:
-# You can bind it directly in Cloudflare Dashboard:
-# Go to Pages project > Settings > Functions > D1 Database Bindings > Add binding (Variable name: DB)
-#
-# Or uncomment below after creating your database:
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "zenkurun-db"
-# database_id = "your-real-d1-database-id"
+[assets]
+directory = "./dist"
