@@ -7,7 +7,17 @@ import { RunningShoe } from '../types/gear';
 import { storage } from './storage';
 
 const GEMINI_API_KEY_STORAGE = 'zenku_gemini_api_key';
-const GEMINI_MODEL = 'gemini-1.5-flash';
+
+// Candidate models in preference order supported by Google AI Studio
+const CANDIDATE_MODELS = [
+  'gemini-2.5-flash',
+  'gemini-2.0-flash',
+  'gemini-2.0-flash-exp',
+  'gemini-1.5-flash-latest',
+  'gemini-1.5-flash',
+  'gemini-1.5-pro',
+  'gemini-pro',
+];
 
 export interface GeminiContext {
   activities: Activity[];
@@ -86,7 +96,7 @@ COACHING STYLE INSTRUCTIONS:
   },
 
   /**
-   * Calls Google Gemini REST API with the prompt and conversation history
+   * Calls Google Gemini API, automatically trying candidate models if one is deprecated or unavailable for the key
    */
   async generateResponse(
     userMessage: string,
@@ -117,41 +127,75 @@ COACHING STYLE INSTRUCTIONS:
       parts: [{ text: userMessage }],
     });
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+    let lastError: Error | null = null;
 
-    const payload = {
-      system_instruction: {
-        parts: [{ text: systemPrompt }],
-      },
-      contents,
-      generationConfig: {
-        temperature: 0.7,
-        maxOutputTokens: 800,
-      },
-    };
+    // Loop through candidate models until one succeeds
+    for (const model of CANDIDATE_MODELS) {
+      // Try both v1 and v1beta endpoints
+      const endpoints = [
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1/models/${model}:generateContent?key=${apiKey}`,
+      ];
 
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
+      for (const endpoint of endpoints) {
+        try {
+          const payload: any = {
+            contents,
+            generationConfig: {
+              temperature: 0.7,
+              maxOutputTokens: 800,
+            },
+          };
 
-    if (!response.ok) {
-      const errorJson = await response.json().catch(() => ({}));
-      const msg = errorJson.error?.message || `HTTP ${response.status}: ${response.statusText}`;
-      throw new Error(`Gemini API Error: ${msg}`);
+          // system_instruction is only supported on endpoints that support it; fallback if rejected
+          if (endpoint.includes('v1beta')) {
+            payload.system_instruction = {
+              parts: [{ text: systemPrompt }],
+            };
+          } else {
+            // For v1 without system_instruction, prepend system instruction to first user turn
+            if (contents.length > 0 && contents[0].role === 'user') {
+              contents[0].parts[0].text = `[Instructions: ${systemPrompt}]\n\n${contents[0].parts[0].text}`;
+            }
+          }
+
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(payload),
+          });
+
+          if (!response.ok) {
+            const errorJson = await response.json().catch(() => ({}));
+            const msg = errorJson.error?.message || `HTTP ${response.status}`;
+            // If model is not found, try next candidate model
+            if (msg.includes('not found') || msg.includes('not supported') || response.status === 404) {
+              lastError = new Error(msg);
+              continue;
+            }
+            throw new Error(msg);
+          }
+
+          const data = await response.json();
+          const candidate = data.candidates?.[0];
+          const text = candidate?.content?.parts?.[0]?.text;
+
+          if (text) {
+            return text.trim();
+          }
+        } catch (err: any) {
+          lastError = err;
+          // Continue to next endpoint/model if 404 or model not found
+          if (err.message?.includes('not found') || err.message?.includes('not supported')) {
+            continue;
+          }
+          throw err;
+        }
+      }
     }
 
-    const data = await response.json();
-    const candidate = data.candidates?.[0];
-    const text = candidate?.content?.parts?.[0]?.text;
-
-    if (!text) {
-      throw new Error('Empty response received from Gemini.');
-    }
-
-    return text.trim();
+    throw lastError || new Error('No available Gemini model responded successfully.');
   },
 };
