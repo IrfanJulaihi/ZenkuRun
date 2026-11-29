@@ -37,6 +37,10 @@ export const geminiCoachService = {
     return Boolean(key && key.length > 10);
   },
 
+  getActiveModelName(): string {
+    return storage.get<string>(CACHED_MODEL_STORAGE, 'gemini-3.8-flash');
+  },
+
   /**
    * Dynamically query Google's ModelService.ListModels endpoint using the user's key
    * to discover the exact model names supported for their specific account/project.

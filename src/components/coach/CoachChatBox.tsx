@@ -80,11 +80,12 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
     setShowKeyModal(false);
 
     if (geminiCoachService.hasApiKey()) {
+      const activeModel = geminiCoachService.getActiveModelName();
       const confirmMsg: ChatMessage = {
         id: `msg_${Date.now()}_gemini_active`,
         sender: 'coach',
         timestamp: new Date().toISOString(),
-        text: `✨ **Google Gemini 1.5 Flash Connected!**\n\nI am now running with Google Gemini intelligence, synchronized directly with your live training stats, ACWR workload, and recovery scores. Ask me any running or physiology questions!`,
+        text: `✨ **Google Gemini (${activeModel}) Connected!**\n\nI am now running with Google Gemini intelligence, synchronized directly with your live training stats, ACWR workload, and recovery scores. Ask me any running or physiology questions!`,
         suggestedQuestions: [
           'Analyze my recent workouts and suggest improvements',
           'Create a 3-week progressive long run buildup',
@@ -218,7 +219,7 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
               {isGeminiActive ? (
                 <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded bg-purple-500/10 text-purple-400 border border-purple-500/30 flex items-center gap-1">
                   <Sparkles className="w-2.5 h-2.5" />
-                  Gemini Flash
+                  {geminiCoachService.getActiveModelName()}
                 </span>
               ) : (
                 <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded bg-[#CCFF00]/10 text-[#CCFF00] border border-[#CCFF00]/30 flex items-center gap-1">
@@ -228,7 +229,7 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
               )}
             </div>
             <p className="text-[10px] text-zinc-400">
-              {isGeminiActive ? 'Powered by Google Gemini 1.5 Flash' : 'Offline Sports Science Engine'}
+              {isGeminiActive ? `Powered by Google ${geminiCoachService.getActiveModelName()}` : 'Offline Sports Science Engine'}
             </p>
           </div>
         </div>
@@ -339,7 +340,7 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
               <span className="w-1.5 h-1.5 rounded-full bg-[#CCFF00] animate-pulse delay-150" />
               <span className="w-1.5 h-1.5 rounded-full bg-[#CCFF00] animate-pulse delay-300" />
               <span className="text-[10px] text-zinc-400 font-mono ml-1">
-                {isGeminiActive ? 'Gemini 1.5 Flash formulating advice...' : 'Analyzing workout science...'}
+                {isGeminiActive ? `${geminiCoachService.getActiveModelName()} formulating advice...` : 'Analyzing workout science...'}
               </span>
             </div>
           </div>
@@ -390,7 +391,7 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-white">Google Gemini API Setup</h3>
-                  <p className="text-[11px] text-zinc-400">Connect Google Gemini 1.5 Flash to Coach Zenku</p>
+                  <p className="text-[11px] text-zinc-400">Connect Google Gemini to Coach Zenku</p>
                 </div>
               </div>
               <button
@@ -402,7 +403,7 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
             </div>
 
             <p className="text-xs text-zinc-300 leading-relaxed">
-              Enter your Google AI Studio API key to unlock natural conversational advice from Google Gemini 1.5 Flash.
+              Enter your Google AI Studio API key to unlock natural conversational advice from Google Gemini.
               Your key is stored securely in your browser's private storage only.
             </p>
 
