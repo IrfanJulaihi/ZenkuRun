@@ -1,5 +1,5 @@
 // ZenkuRun Service Worker (PWA Offline Support)
-const CACHE_NAME = 'zenkurun-cache-v1';
+const CACHE_NAME = 'zenkurun-cache-v2';
 
 const STATIC_ASSETS = [
   '/',
@@ -40,38 +40,21 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // For app navigation, use Network-First with Cache fallback
-  if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return response;
-        })
-        .catch(() => caches.match('/index.html') || caches.match(event.request))
-    );
+  // Skip API routes from cache
+  if (url.pathname.startsWith('/api')) {
     return;
   }
 
-  // For static assets, use Cache-First with Network fallback
+  // Network-first for everything to ensure latest deploy is always loaded
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-
-      return fetch(event.request).then((response) => {
-        if (!response || response.status !== 200 || response.type !== 'basic') {
-          return response;
+    fetch(event.request)
+      .then((response) => {
+        if (response && response.status === 200) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
-
-        const clone = response.clone();
-        caches.open(CACHE_NAME).then((cache) => {
-          cache.put(event.request, clone);
-        });
         return response;
-      });
-    })
+      })
+      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('/index.html')))
   );
 });

@@ -62,9 +62,9 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
   const [height, setHeight] = useState(isFloating ? 520 : 620);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [speechError, setSpeechError] = useState(false);
-  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const utteranceRef = useRef<any>(null);
   const resizeOrigin = useRef<{ y: number; height: number } | null>(null);
-  const canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -80,34 +80,45 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
   }, [messages]);
 
   const stopSpeaking = () => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     if (!utteranceRef.current) return;
     utteranceRef.current = null;
-    window.speechSynthesis.cancel();
+    try {
+      window.speechSynthesis.cancel();
+    } catch (e) {
+      // ignore
+    }
   };
 
   useEffect(() => stopSpeaking, []);
 
   const toggleSpeech = (message: ChatMessage) => {
+    if (!canSpeak) return;
     stopSpeaking();
     setSpeakingId(null);
     setSpeechError(false);
     if (speakingId === message.id) return;
 
-    const utterance = new SpeechSynthesisUtterance(
-      message.text.replace(/^\s*(?:#{1,6}|[-*•])\s+/gm, '').replace(/[*_`]/g, '')
-    );
-    utterance.lang = 'en';
-    utteranceRef.current = utterance;
-    const finish = (failed: boolean) => {
-      if (utteranceRef.current !== utterance) return;
-      utteranceRef.current = null;
+    try {
+      const utterance = new SpeechSynthesisUtterance(
+        message.text.replace(/^\s*(?:#{1,6}|[-*•])\s+/gm, '').replace(/[*_`]/g, '')
+      );
+      utterance.lang = 'en';
+      utteranceRef.current = utterance;
+      const finish = (failed: boolean) => {
+        if (utteranceRef.current !== utterance) return;
+        utteranceRef.current = null;
+        setSpeakingId(null);
+        setSpeechError(failed);
+      };
+      utterance.onend = () => finish(false);
+      utterance.onerror = () => finish(true);
+      setSpeakingId(message.id);
+      window.speechSynthesis.speak(utterance);
+    } catch (err) {
+      setSpeechError(true);
       setSpeakingId(null);
-      setSpeechError(failed);
-    };
-    utterance.onend = () => finish(false);
-    utterance.onerror = () => finish(true);
-    setSpeakingId(message.id);
-    window.speechSynthesis.speak(utterance);
+    }
   };
 
   const resizeChat = (nextHeight: number) => {
