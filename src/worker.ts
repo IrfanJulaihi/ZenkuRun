@@ -78,28 +78,55 @@ export default {
             ).run();
           }
 
-          // 2. Batch Sync: Running Shoes
+          // 2. Batch Sync: Running Shoes (with fallback if table was created before image_url column was added)
           const shoesToSave = Array.isArray(data.shoes) ? data.shoes : data.shoe ? [data.shoe] : [];
           for (const s of shoesToSave) {
-            await env.DB.prepare(`
-              INSERT INTO running_shoes (id, name, brand, max_mileage_km, initial_mileage_km, is_default, is_retired, image_url, purchase_date, notes)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-              ON CONFLICT(id) DO UPDATE SET
-                name = excluded.name,
-                brand = excluded.brand,
-                max_mileage_km = excluded.max_mileage_km,
-                initial_mileage_km = excluded.initial_mileage_km,
-                is_default = excluded.is_default,
-                is_retired = excluded.is_retired,
-                image_url = excluded.image_url,
-                purchase_date = excluded.purchase_date,
-                notes = excluded.notes,
-                updated_at = datetime('now')
-            `).bind(
-              s.id, s.name, s.brand, s.maxMileageKm, s.initialMileageKm || 0,
-              s.isDefault ? 1 : 0, s.isRetired ? 1 : 0, s.imageUrl || null,
-              s.purchaseDate || null, s.notes || null
-            ).run();
+            try {
+              // Try inserting with image_url
+              await env.DB.prepare(`
+                INSERT INTO running_shoes (id, name, brand, max_mileage_km, initial_mileage_km, is_default, is_retired, image_url, purchase_date, notes)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                  name = excluded.name,
+                  brand = excluded.brand,
+                  max_mileage_km = excluded.max_mileage_km,
+                  initial_mileage_km = excluded.initial_mileage_km,
+                  is_default = excluded.is_default,
+                  is_retired = excluded.is_retired,
+                  image_url = excluded.image_url,
+                  purchase_date = excluded.purchase_date,
+                  notes = excluded.notes,
+                  updated_at = datetime('now')
+              `).bind(
+                s.id, s.name, s.brand, s.maxMileageKm, s.initialMileageKm || 0,
+                s.isDefault ? 1 : 0, s.isRetired ? 1 : 0, s.imageUrl || null,
+                s.purchaseDate || null, s.notes || null
+              ).run();
+            } catch (shoeErr: any) {
+              // If image_url column doesn't exist yet on the user's D1 instance, fallback to legacy schema seamlessly
+              if (shoeErr?.message?.includes('no column named image_url')) {
+                await env.DB.prepare(`
+                  INSERT INTO running_shoes (id, name, brand, max_mileage_km, initial_mileage_km, is_default, is_retired, purchase_date, notes)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                  ON CONFLICT(id) DO UPDATE SET
+                    name = excluded.name,
+                    brand = excluded.brand,
+                    max_mileage_km = excluded.max_mileage_km,
+                    initial_mileage_km = excluded.initial_mileage_km,
+                    is_default = excluded.is_default,
+                    is_retired = excluded.is_retired,
+                    purchase_date = excluded.purchase_date,
+                    notes = excluded.notes,
+                    updated_at = datetime('now')
+                `).bind(
+                  s.id, s.name, s.brand, s.maxMileageKm, s.initialMileageKm || 0,
+                  s.isDefault ? 1 : 0, s.isRetired ? 1 : 0,
+                  s.purchaseDate || null, s.notes || null
+                ).run();
+              } else {
+                throw shoeErr;
+              }
+            }
           }
 
           // 3. Batch Sync: Recovery Check-ins
