@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Activity, ActivityFormData, TerrainType, WorkoutType, RunFeeling } from '../../types/activity';
 import { RunningShoe } from '../../types/gear';
-import { WORKOUT_TYPES } from '../../utils/constants';
+import { WORKOUT_TYPES, POPULAR_RUNNING_LOCATIONS } from '../../utils/constants';
 import { calculatePaceSeconds, calculateSpeedKmh, formatPaceFromSeconds } from '../../utils/formatters';
 import { Modal } from '../common/Modal';
-import { Timer, Zap, Heart, Compass, Smile, Gauge, Tag } from 'lucide-react';
+import { Timer, Zap, Heart, Compass, Smile, Gauge, Tag, MapPin } from 'lucide-react';
 
 interface ActivityFormModalProps {
   isOpen: boolean;
@@ -30,6 +30,7 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
     minutes: '30',
     seconds: '00',
     workoutType: 'easy',
+    location: '',
     avgHeartRate: '',
     maxHeartRate: '',
     effort: 5,
@@ -66,6 +67,7 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
         minutes: m.toString().padStart(2, '0'),
         seconds: s.toString().padStart(2, '0'),
         workoutType: editingActivity.workoutType,
+        location: editingActivity.location || '',
         avgHeartRate: editingActivity.avgHeartRate ? editingActivity.avgHeartRate.toString() : '',
         maxHeartRate: editingActivity.maxHeartRate ? editingActivity.maxHeartRate.toString() : '',
         effort: editingActivity.effort,
@@ -92,6 +94,7 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
         minutes: '30',
         seconds: '00',
         workoutType: 'easy',
+        location: '',
         avgHeartRate: '',
         maxHeartRate: '',
         effort: 5,
@@ -158,6 +161,7 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
         distanceKm: parseFloat(distNum.toFixed(2)),
         durationSeconds: totalSeconds,
         workoutType: formData.workoutType,
+        location: formData.location.trim() || undefined,
         avgHeartRate: formData.avgHeartRate ? parseInt(formData.avgHeartRate, 10) : undefined,
         maxHeartRate: formData.maxHeartRate ? parseInt(formData.maxHeartRate, 10) : undefined,
         effort: formData.effort,
@@ -425,6 +429,46 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
               <option value="tough">Tough (Heavy legs)</option>
               <option value="exhausted">Exhausted (Struggled)</option>
             </select>
+          </div>
+        </div>
+
+        {/* Place / Route Location Selector */}
+        <div>
+          <label className="block text-[11px] font-semibold text-zinc-300 mb-1 flex items-center justify-between">
+            <span className="flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5 text-[#CCFF00]" />
+              Running Location / Route
+            </span>
+            <span className="text-[10px] text-zinc-400 font-normal">Optional</span>
+          </label>
+
+          <input
+            type="text"
+            placeholder="Type or select a route (e.g. Waterfront Park Loop, Stadium Track)..."
+            value={formData.location}
+            onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+            className="w-full bg-[#181D26] border border-zinc-700/80 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#CCFF00]"
+          />
+
+          {/* Location Quick Selection Chips */}
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            {POPULAR_RUNNING_LOCATIONS.map((loc) => {
+              const isSelected = formData.location === loc;
+              return (
+                <button
+                  type="button"
+                  key={loc}
+                  onClick={() => setFormData({ ...formData, location: isSelected ? '' : loc })}
+                  className={`text-[10px] px-2 py-0.5 rounded-lg border transition ${
+                    isSelected
+                      ? 'bg-[#CCFF00]/15 border-[#CCFF00] text-[#CCFF00] font-bold'
+                      : 'bg-zinc-800/80 border-zinc-700/60 text-zinc-400 hover:text-white hover:border-zinc-600'
+                  }`}
+                >
+                  {loc}
+                </button>
+              );
+            })}
           </div>
         </div>
 

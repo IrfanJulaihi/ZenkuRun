@@ -69,6 +69,20 @@ export const WORKOUT_TYPES: Record<
   },
 };
 
+// Popular Running Location Presets
+export const POPULAR_RUNNING_LOCATIONS = [
+  'City Park Loop',
+  'Waterfront Promenade',
+  'Stadium Athletic Track',
+  'Home Neighborhood',
+  'Trail / Nature Reserve',
+  'Bridge / Riverbank Path',
+  'Gym / Indoor Treadmill',
+  'Lake Perimeter Loop',
+  'Hill Climb Route',
+  'Race Day Course',
+];
+
 // Half Marathon Target 1:50 Split Milestones
 export const HM_150_SPLITS: SplitMilestone[] = [
   {

@@ -17,6 +17,7 @@ export interface Activity {
   distanceKm: number;
   durationSeconds: number;
   workoutType: WorkoutType;
+  location?: string; // e.g. "Park Loop", "Stadium Track", "Home Neighborhood", "Beach Waterfront"
   avgHeartRate?: number;
   maxHeartRate?: number;
   effort: number; // 1-10 RPE scale
@@ -36,6 +37,7 @@ export interface ActivityFormData {
   minutes: string;
   seconds: string;
   workoutType: WorkoutType;
+  location: string;
   avgHeartRate: string;
   maxHeartRate: string;
   effort: number;

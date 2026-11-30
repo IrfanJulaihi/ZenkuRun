@@ -24,6 +24,7 @@ import {
   ShieldAlert,
   ArrowRight,
   Droplet,
+  MapPin,
 } from 'lucide-react';
 
 interface ActivityCardProps {
@@ -63,6 +64,12 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
             <span className="text-[10px] text-zinc-400 capitalize flex items-center gap-1 bg-zinc-800/60 px-2 py-0.5 rounded-md">
               <Compass className="w-3 h-3 text-zinc-400" />
               {activity.terrain}
+            </span>
+          )}
+          {activity.location && (
+            <span className="text-[10px] text-zinc-300 font-medium flex items-center gap-1 bg-zinc-800/80 border border-zinc-700/60 px-2 py-0.5 rounded-md">
+              <MapPin className="w-3 h-3 text-[#CCFF00]" />
+              {activity.location}
             </span>
           )}
           {shoeUsed && (

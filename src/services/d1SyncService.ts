@@ -145,6 +145,7 @@ export const d1SyncService = {
         distanceKm: db.distance_km,
         durationSeconds: db.duration_seconds,
         workoutType: db.workout_type,
+        location: db.location ?? undefined,
         avgHeartRate: db.avg_heart_rate ?? undefined,
         maxHeartRate: db.max_heart_rate ?? undefined,
         effort: db.effort,
