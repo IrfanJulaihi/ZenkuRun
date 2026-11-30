@@ -9,7 +9,7 @@ import { RunningShoe } from '../../types/gear';
 import { generateCoachResponse } from '../../services/coachChatEngine';
 import { geminiCoachService } from '../../services/geminiCoachService';
 import { storage } from '../../services/storage';
-import { Send, Bot, User, Sparkles, Trash2, ArrowRight, Key, Check, ExternalLink, Cpu } from 'lucide-react';
+import { Send, Bot, User, Sparkles, Trash2, ArrowRight, Key, Check, ExternalLink, Cpu, GripHorizontal, Square, Volume2 } from 'lucide-react';
 import { NavTab } from '../common/Navigation';
 
 interface CoachChatBoxProps {
@@ -59,6 +59,12 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
   const [showKeyModal, setShowKeyModal] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState(() => geminiCoachService.getApiKey());
   const [isGeminiActive, setIsGeminiActive] = useState(() => geminiCoachService.hasApiKey());
+  const [height, setHeight] = useState(isFloating ? 520 : 620);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [speechError, setSpeechError] = useState(false);
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const resizeOrigin = useRef<{ y: number; height: number } | null>(null);
+  const canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -72,6 +78,41 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
   useEffect(() => {
     storage.set(STORAGE_CHAT_KEY, messages);
   }, [messages]);
+
+  const stopSpeaking = () => {
+    if (!utteranceRef.current) return;
+    utteranceRef.current = null;
+    window.speechSynthesis.cancel();
+  };
+
+  useEffect(() => stopSpeaking, []);
+
+  const toggleSpeech = (message: ChatMessage) => {
+    stopSpeaking();
+    setSpeakingId(null);
+    setSpeechError(false);
+    if (speakingId === message.id) return;
+
+    const utterance = new SpeechSynthesisUtterance(
+      message.text.replace(/^\s*(?:#{1,6}|[-*•])\s+/gm, '').replace(/[*_`]/g, '')
+    );
+    utterance.lang = 'en';
+    utteranceRef.current = utterance;
+    const finish = (failed: boolean) => {
+      if (utteranceRef.current !== utterance) return;
+      utteranceRef.current = null;
+      setSpeakingId(null);
+      setSpeechError(failed);
+    };
+    utterance.onend = () => finish(false);
+    utterance.onerror = () => finish(true);
+    setSpeakingId(message.id);
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const resizeChat = (nextHeight: number) => {
+    setHeight(Math.max(200, Math.min(window.innerHeight, nextHeight)));
+  };
 
   const handleSaveApiKey = (e: React.FormEvent) => {
     e.preventDefault();
@@ -163,6 +204,9 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
 
   const handleClearChat = () => {
     if (window.confirm('Reset conversation with Coach Zenku?')) {
+      stopSpeaking();
+      setSpeakingId(null);
+      setSpeechError(false);
       setMessages([INITIAL_MESSAGE]);
       storage.set(STORAGE_CHAT_KEY, [INITIAL_MESSAGE]);
     }
@@ -200,10 +244,39 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
 
   return (
     <div
-      className={`bg-[#12151B] border border-zinc-800 rounded-2xl flex flex-col overflow-hidden shadow-2xl transition ${
-        isFloating ? 'h-[520px] max-w-sm w-full' : 'h-[620px] w-full'
+      style={{ height }}
+      className={`bg-[#12151B] border border-zinc-800 rounded-2xl flex flex-col overflow-hidden shadow-2xl ${
+        isFloating
+          ? 'w-[calc(100dvw-2rem)] max-w-sm max-h-[calc(100dvh-9rem)] sm:max-h-[calc(100dvh-6rem)]'
+          : 'w-full max-h-[90dvh]'
       }`}
     >
+      <button
+        type="button"
+        aria-label="Resize chat height. Use the up and down arrow keys."
+        title="Drag to resize chat"
+        className={`touch-none cursor-ns-resize shrink-0 flex h-6 items-center justify-center bg-[#181D26] text-zinc-400 hover:text-white ${isFloating ? '-order-1' : 'order-last'}`}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          const panel = event.currentTarget.parentElement!;
+          resizeOrigin.current = { y: event.clientY, height: panel.getBoundingClientRect().height };
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          const start = resizeOrigin.current;
+          if (!start || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+          resizeChat(start.height + (event.clientY - start.y) * (isFloating ? -1 : 1));
+        }}
+        onLostPointerCapture={() => { resizeOrigin.current = null; }}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+          event.preventDefault();
+          const currentHeight = event.currentTarget.parentElement!.getBoundingClientRect().height;
+          resizeChat(currentHeight + (event.key === 'ArrowUp' ? 32 : -32));
+        }}
+      >
+        <GripHorizontal aria-hidden="true" className="h-4 w-4" />
+      </button>
       {/* Chat Header */}
       <div className="bg-[#181D26] px-4 py-3 border-b border-zinc-800 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
@@ -291,6 +364,17 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
                   {isUser ? msg.text : renderFormattedText(msg.text)}
                 </div>
 
+                {!isUser && canSpeak && (
+                  <button
+                    type="button"
+                    onClick={() => toggleSpeech(msg)}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                  >
+                    {speakingId === msg.id ? <Square className="h-3 w-3" /> : <Volume2 className="h-3.5 w-3.5" />}
+                    {speakingId === msg.id ? 'Stop voice' : 'Play voice'}
+                  </button>
+                )}
+
                 {/* Optional Action Navigation Link */}
                 {msg.actionLink && (
                   <button
@@ -348,6 +432,12 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
 
         <div ref={messagesEndRef} />
       </div>
+
+      {speechError && (
+        <p role="status" className="shrink-0 px-4 py-2 text-xs text-amber-300">
+          Voice playback is unavailable. Try again or check your device’s speech settings.
+        </p>
+      )}
 
       {/* Input Bar */}
       <div className="p-3 bg-[#181D26] border-t border-zinc-800 shrink-0">
