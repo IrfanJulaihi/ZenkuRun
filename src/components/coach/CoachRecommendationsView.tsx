@@ -7,7 +7,7 @@ import type { HalfMarathonGoal } from '../../types/goal';
 import type { RunningShoe } from '../../types/gear';
 import { WORKOUT_TYPES } from '../../utils/constants';
 import { Sparkles, AlertTriangle, ShieldCheck, ArrowRight, Zap, Target, Calendar, BookOpen, ChevronDown, ChevronUp, MessageSquare } from 'lucide-react';
-import { CoachChatBox } from './CoachChatBox';
+import { CoachChatBox, type CoachChatBoxProps } from './CoachChatBox';
 import { NavTab } from '../common/Navigation';
 
 interface CoachRecommendationsViewProps {
@@ -15,6 +15,7 @@ interface CoachRecommendationsViewProps {
   activities: Activity[];
   latestRecovery: RecoveryCheckIn | null;
   weeklyPlan: WeeklyPlan | null;
+  onApplyTodayChange: CoachChatBoxProps['onApplyTodayChange'];
   hmGoal: HalfMarathonGoal;
   shoes: RunningShoe[];
   onOpenLogModal: () => void;
@@ -27,6 +28,7 @@ export const CoachRecommendationsView: React.FC<CoachRecommendationsViewProps> =
   activities,
   latestRecovery,
   weeklyPlan,
+  onApplyTodayChange,
   hmGoal,
   shoes,
   onOpenLogModal,
@@ -94,6 +96,7 @@ export const CoachRecommendationsView: React.FC<CoachRecommendationsViewProps> =
           latestRecovery={latestRecovery}
           coachRecommendation={recommendation}
           weeklyPlan={weeklyPlan}
+          onApplyTodayChange={onApplyTodayChange}
           hmGoal={hmGoal}
           shoes={shoes}
           onNavigateTab={onNavigateTab}

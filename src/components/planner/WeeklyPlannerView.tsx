@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { PlannedWorkout, WeeklyPlan } from '../../types/planner';
+import { CalendarPlan, PlannedWorkout } from '../../types/planner';
 import { WorkoutType } from '../../types/activity';
+import { formatDistance, formatDuration, formatPace } from '../../utils/formatters';
 import { WORKOUT_TYPES } from '../../utils/constants';
 import { CalendarDays, CheckCircle2, Circle, Edit3, RotateCcw, Target, Heart, Zap, Info } from 'lucide-react';
 import { Modal } from '../common/Modal';
 
 interface WeeklyPlannerViewProps {
-  plan: WeeklyPlan | null;
+  plan: CalendarPlan | null;
   onToggleComplete: (workoutId: string) => Promise<any>;
   onUpdateWorkout: (workoutId: string, updates: Partial<PlannedWorkout>) => Promise<any>;
   onResetPreset: (preset: 'hm_150' | 'base_building' | 'taper_recovery') => Promise<any>;
@@ -181,6 +182,7 @@ export const WeeklyPlannerView: React.FC<WeeklyPlannerViewProps> = ({
       {/* Days of Week Workouts List */}
       <div className="space-y-3">
         {plan.workouts.map((workout) => {
+          const { loggedRun } = workout;
           const dayName = DAY_NAMES[workout.dayIndex];
           const isRest = workout.workoutType === 'rest';
           const isCrossTrain = workout.workoutType === 'cross_train';
@@ -201,6 +203,8 @@ export const WeeklyPlannerView: React.FC<WeeklyPlannerViewProps> = ({
                 <div className="flex items-start gap-3">
                   {/* Completion Toggle */}
                   <button
+                    disabled={Boolean(loggedRun)}
+                    aria-label={loggedRun ? 'Completed from run log' : workout.isCompleted ? 'Mark incomplete' : 'Mark complete'}
                     onClick={() => onToggleComplete(workout.id)}
                     className="mt-0.5 text-zinc-500 hover:text-[#CCFF00] transition"
                   >
@@ -235,12 +239,25 @@ export const WeeklyPlannerView: React.FC<WeeklyPlannerViewProps> = ({
                       )}
                     </div>
 
+                    {loggedRun && (
+                      <div className="mb-2">
+                        <h4 className="text-sm font-bold text-emerald-300">
+                          Logged {WORKOUT_TYPES[loggedRun.workoutType].label}
+                        </h4>
+                        <p className="mt-1 text-xs text-zinc-300">
+                          {formatDistance(loggedRun.distanceKm)} km · {formatDuration(loggedRun.durationSeconds)}
+                          {loggedRun.distanceKm > 0 && loggedRun.durationSeconds > 0 &&
+                            ` · ${formatPace(loggedRun.distanceKm, loggedRun.durationSeconds)} /km`}
+                        </p>
+                      </div>
+                    )}
+
                     <h4
                       className={`text-sm sm:text-base font-bold ${
-                        workout.isCompleted ? 'line-through text-zinc-500' : 'text-white'
+                        loggedRun ? 'text-zinc-400' : workout.isCompleted ? 'line-through text-zinc-500' : 'text-white'
                       }`}
                     >
-                      {workout.title}
+                      {loggedRun && 'Planned · '}{workout.title}
                     </h4>
 
                     {workout.description && (

@@ -3,20 +3,22 @@ import { ChatMessage } from '../../types/chat';
 import { Activity } from '../../types/activity';
 import { RecoveryCheckIn } from '../../types/recovery';
 import { CoachingRecommendation } from '../../services/coachEngine';
-import { WeeklyPlan } from '../../types/planner';
+import { PlannedWorkout, WeeklyPlan } from '../../types/planner';
 import { HalfMarathonGoal } from '../../types/goal';
 import { RunningShoe } from '../../types/gear';
 import { generateCoachResponse } from '../../services/coachChatEngine';
 import { geminiCoachService } from '../../services/geminiCoachService';
 import { storage } from '../../services/storage';
 import { Send, Bot, User, Sparkles, Trash2, ArrowRight, Key, Check, ExternalLink, Cpu, GripHorizontal, Square, Volume2 } from 'lucide-react';
+import { previewTodayChange, type TodayWorkoutChange } from '../../services/coachWorkoutChange';
 import { NavTab } from '../common/Navigation';
 
-interface CoachChatBoxProps {
+export interface CoachChatBoxProps {
   activities: Activity[];
   latestRecovery: RecoveryCheckIn | null;
   coachRecommendation: CoachingRecommendation;
   weeklyPlan: WeeklyPlan | null;
+  onApplyTodayChange: (planId: string, original: PlannedWorkout, updates: Partial<PlannedWorkout>) => Promise<WeeklyPlan>;
   hmGoal: HalfMarathonGoal;
   shoes: RunningShoe[];
   onNavigateTab: (tab: NavTab) => void;
@@ -33,6 +35,7 @@ const INITIAL_MESSAGE: ChatMessage = {
   text: `👋 Hey! I'm **Coach Zenku**, your AI running coach and sports physiologist.\n\nI monitor your recovery, ACWR workload ratio, and Sub-1:50 Half-Marathon progression.\n\nAsk me anything or tap one of the suggested prompts below!`,
   suggestedQuestions: [
     "What is today's training prescription?",
+    "Can I change today's workout to an easy run?",
     "How do I pace for a Sub-1:50 Half-Marathon?",
     "What heart rate should my easy run be in?",
     "My legs are sore, should I run today?"
@@ -44,6 +47,7 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
   latestRecovery,
   coachRecommendation,
   weeklyPlan,
+  onApplyTodayChange,
   hmGoal,
   shoes,
   onNavigateTab,
@@ -54,6 +58,8 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
     const saved = storage.get<ChatMessage[]>(STORAGE_CHAT_KEY, []);
     return saved.length > 0 ? saved : [INITIAL_MESSAGE];
   });
+  const [proposal, setProposal] = useState<(TodayWorkoutChange & { messageId: string }) | null>(null);
+  const [applying, setApplying] = useState(false);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [showKeyModal, setShowKeyModal] = useState(false);
@@ -150,7 +156,7 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
 
   const handleSendMessage = async (textToSend?: string) => {
     const text = (textToSend || inputText).trim();
-    if (!text || isTyping) return;
+    if (!text || isTyping || applying) return;
 
     const userMsg: ChatMessage = {
       id: `msg_${Date.now()}_user`,
@@ -161,6 +167,20 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
 
     setMessages((prev) => [...prev, userMsg]);
     if (!textToSend) setInputText('');
+    setProposal(null);
+    const preview = previewTodayChange(text, weeklyPlan, coachRecommendation);
+    if (preview) {
+      const messageId = `${userMsg.id}_preview`;
+      setMessages((prev) => [...prev, {
+        id: messageId,
+        sender: 'coach',
+        text: preview.text,
+        timestamp: new Date().toISOString(),
+        suggestedQuestions: preview.suggestedQuestions,
+      }]);
+      if (preview.change) setProposal({ ...preview.change, messageId });
+      return;
+    }
     setIsTyping(true);
 
     const contextData = {
@@ -213,11 +233,36 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
     }, 450);
   };
 
+  const applyProposal = async () => {
+    if (!proposal || applying) return;
+    setApplying(true);
+    try {
+      await onApplyTodayChange(proposal.planId, proposal.original, proposal.updates);
+      appendChangeResult(`Today’s workout is now **${proposal.updates.title}** in your Weekly Planner.`, true);
+    } catch (error) {
+      appendChangeResult(error instanceof Error ? error.message : 'Couldn’t save the workout change. Please try again.');
+    } finally {
+      setProposal(null);
+      setApplying(false);
+    }
+  };
+
+  const appendChangeResult = (text: string, saved = false) => {
+    setMessages((prev) => [...prev, {
+      id: `msg_${Date.now()}_workout_change`,
+      sender: 'coach',
+      text,
+      timestamp: new Date().toISOString(),
+      actionLink: saved ? { tab: 'planner', label: 'Open Weekly Planner' } : undefined,
+    }]);
+  };
+
   const handleClearChat = () => {
-    if (window.confirm('Reset conversation with Coach Zenku?')) {
+    if (!applying && window.confirm('Reset conversation with Coach Zenku?')) {
       stopSpeaking();
       setSpeakingId(null);
       setSpeechError(false);
+      setProposal(null);
       setMessages([INITIAL_MESSAGE]);
       storage.set(STORAGE_CHAT_KEY, [INITIAL_MESSAGE]);
     }
@@ -248,6 +293,9 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
 
   const formatInlineMarkdown = (str: string) => {
     return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
       .replace(/\*\*(.*?)\*\*/g, '<strong class="text-white font-bold">$1</strong>')
       .replace(/\*(.*?)\*/g, '<em class="text-zinc-200">$1</em>')
       .replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 bg-black/50 text-[#CCFF00] rounded text-[11px] font-mono">$1</code>');
@@ -351,6 +399,17 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
         </div>
       </div>
 
+      <div className="shrink-0 border-b border-zinc-800 px-4 py-2">
+        <button
+          type="button"
+          disabled={isTyping || applying}
+          onClick={() => handleSendMessage("Change today's workout")}
+          className="rounded-lg border border-[#CCFF00]/30 px-3 py-1.5 text-xs font-semibold text-[#CCFF00] hover:bg-[#CCFF00]/10 disabled:opacity-50"
+        >
+          Change today’s workout
+        </button>
+      </div>
+
       {/* Messages Scroll Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.map((msg) => {
@@ -384,6 +443,27 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
                     {speakingId === msg.id ? <Square className="h-3 w-3" /> : <Volume2 className="h-3.5 w-3.5" />}
                     {speakingId === msg.id ? 'Stop voice' : 'Play voice'}
                   </button>
+                )}
+
+                {proposal?.messageId === msg.id && (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={applying}
+                      onClick={applyProposal}
+                      className="rounded-lg bg-[#CCFF00] px-3 py-1.5 text-xs font-bold text-black disabled:opacity-50"
+                    >
+                      {applying ? 'Updating…' : 'Apply workout change'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={applying}
+                      onClick={() => setProposal(null)}
+                      className="rounded-lg bg-zinc-800 px-3 py-1.5 text-xs text-zinc-300 disabled:opacity-50"
+                    >
+                      Keep original
+                    </button>
+                  </div>
                 )}
 
                 {/* Optional Action Navigation Link */}
@@ -472,7 +552,7 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
           />
           <button
             type="submit"
-            disabled={!inputText.trim() || isTyping}
+            disabled={!inputText.trim() || isTyping || applying}
             className="bg-[#CCFF00] hover:bg-[#d4ff33] disabled:opacity-40 disabled:cursor-not-allowed text-black p-2 rounded-xl transition flex items-center justify-center shrink-0"
             title="Send Message"
           >

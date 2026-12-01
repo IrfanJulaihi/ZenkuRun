@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { PlannedWorkout, WeeklyPlan } from '../types/planner';
-import { plannerService } from '../services/plannerService';
+import type { Activity } from '../types/activity';
+import { getCurrentWeekMonday, getLatestRunsByDay, plannerService } from '../services/plannerService';
 
-export function usePlanner() {
+export function usePlanner(activities: Activity[]) {
   const [plan, setPlan] = useState<WeeklyPlan | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -37,8 +38,30 @@ export function usePlanner() {
     setPlan(updated);
   };
 
+  const applyTodayChange: typeof plannerService.applyTodayChange = async (...args) => {
+    const updated = await plannerService.applyTodayChange(...args);
+    setPlan(updated);
+    return updated;
+  };
+
+  const calendarPlan = useMemo(() => {
+    if (!plan || plan.weekStartDate !== getCurrentWeekMonday()) return plan;
+
+    const runs = getLatestRunsByDay(activities);
+    return {
+      ...plan,
+      workouts: plan.workouts.map((workout) => {
+        const run = runs.get(workout.dayIndex);
+        return run
+          ? { ...workout, isCompleted: true, completedActivityId: run.id, loggedRun: run }
+          : workout;
+      }),
+    };
+  }, [activities, plan]);
+
   return {
-    plan,
+    applyTodayChange,
+    plan: calendarPlan,
     loading,
     toggleComplete,
     updateWorkout,

@@ -1,4 +1,4 @@
-import { WorkoutType } from './activity';
+import { Activity, WorkoutType } from './activity';
 
 export type PlanWorkoutType = WorkoutType | 'rest' | 'cross_train';
 
@@ -15,6 +15,14 @@ export interface PlannedWorkout {
   description: string;
   isCompleted: boolean;
   completedActivityId?: string;
+}
+
+export interface CalendarWorkout extends PlannedWorkout {
+  loggedRun?: Activity;
+}
+
+export interface CalendarPlan extends WeeklyPlan {
+  workouts: CalendarWorkout[];
 }
 
 export interface WeeklyPlan {

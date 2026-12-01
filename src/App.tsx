@@ -119,9 +119,10 @@ export default function App() {
   const {
     plan,
     toggleComplete,
+    applyTodayChange,
     updateWorkout,
     resetPreset,
-  } = usePlanner();
+  } = usePlanner(activities);
 
   // 1:50 Half Marathon Goal Tracker Hook
   const {
@@ -293,6 +294,7 @@ export default function App() {
             activities={activities}
             latestRecovery={todayCheckIn}
             weeklyPlan={plan}
+            onApplyTodayChange={applyTodayChange}
             hmGoal={goalStatus}
             shoes={shoes}
             onOpenLogModal={handleOpenNewLog}
@@ -490,6 +492,7 @@ export default function App() {
               latestRecovery={todayCheckIn}
               coachRecommendation={coachRecommendation}
               weeklyPlan={plan}
+              onApplyTodayChange={applyTodayChange}
               hmGoal={goalStatus}
               shoes={shoes}
               onNavigateTab={(tab) => {
