@@ -8,6 +8,7 @@ import {
   formatDurationHuman,
   formatPace,
 } from '../../utils/formatters';
+import { RunShareDialog } from './RunShareDialog';
 import { generateActivityCoachInsight } from '../../services/activityCoachFeedback';
 import {
   Heart,
@@ -25,6 +26,7 @@ import {
   ArrowRight,
   Droplet,
   MapPin,
+  Share2,
 } from 'lucide-react';
 
 interface ActivityCardProps {
@@ -40,6 +42,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   onDelete,
   shoes = [],
 }) => {
+  const [isShareOpen, setIsShareOpen] = useState(false);
   const [isCoachExpanded, setIsCoachExpanded] = useState(true);
 
   const typeInfo = WORKOUT_TYPES[activity.workoutType] || WORKOUT_TYPES.easy;
@@ -89,6 +92,15 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
         {/* Actions */}
         <div className="flex items-center gap-1">
           <button
+            type="button"
+            onClick={() => setIsShareOpen(true)}
+            className="inline-flex items-center gap-1 rounded-lg p-1.5 text-xs font-semibold text-zinc-300 hover:bg-zinc-800/80 hover:text-[#CCFF00]"
+            aria-label="Share run stats"
+          >
+            <Share2 className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Share</span>
+          </button>
+          <button
             onClick={() => onEdit(activity)}
             className="p-1.5 text-zinc-400 hover:text-[#CCFF00] hover:bg-zinc-800/80 rounded-lg transition"
             title="Edit activity"
@@ -104,6 +116,8 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           </button>
         </div>
       </div>
+
+      {isShareOpen && <RunShareDialog activity={activity} onClose={() => setIsShareOpen(false)} />}
 
       {/* Date */}
       <p className="text-xs text-zinc-400 mb-3">{dateFormatted}</p>
