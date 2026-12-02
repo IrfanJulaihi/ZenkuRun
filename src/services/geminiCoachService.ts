@@ -181,6 +181,7 @@ COACHING STYLE INSTRUCTIONS:
     ];
 
     let lastErrorMsg = '';
+    let partialReply = '';
 
     for (const model of Array.from(new Set(candidateModels))) {
       const endpoints = [
@@ -190,35 +191,43 @@ COACHING STYLE INSTRUCTIONS:
 
       for (const endpoint of endpoints) {
         try {
-          const payload = {
-            contents,
-            generationConfig: {
-              temperature: 0.7,
-              maxOutputTokens: 800,
-            },
-          };
+          for (const maxOutputTokens of [4096, 8192]) {
+            const response = await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents,
+                generationConfig: { temperature: 0.7, maxOutputTokens },
+              }),
+            });
 
-          const response = await fetch(endpoint, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(payload),
-          });
+            if (!response.ok) {
+              const errorJson = await response.json().catch(() => ({}));
+              lastErrorMsg = errorJson.error?.message || `HTTP ${response.status}: ${response.statusText}`;
+              break;
+            }
 
-          if (!response.ok) {
-            const errorJson = await response.json().catch(() => ({}));
-            lastErrorMsg = errorJson.error?.message || `HTTP ${response.status}: ${response.statusText}`;
-            continue;
-          }
+            const data = await response.json();
+            const candidate = data.candidates?.[0];
+            const parts: { text?: string; thought?: boolean }[] = candidate?.content?.parts ?? [];
+            const reply = parts.filter((part) => !part.thought).map((part) => part.text ?? '').join('').trim();
+            const reason = candidate?.finishReason;
 
-          const data = await response.json();
-          const candidate = data.candidates?.[0];
-          const text = candidate?.content?.parts?.[0]?.text;
+            if (reason === 'MAX_TOKENS' || reason === 'CONTINUATION') {
+              if (reply.length > partialReply.length) partialReply = reply;
+              lastErrorMsg = 'Gemini reached its response limit. Try asking for a shorter answer.';
+              continue;
+            }
+            if (data.promptFeedback?.blockReason || (reason && reason !== 'STOP' && reason !== 'FINISH_REASON_UNSPECIFIED')) {
+              return 'Gemini stopped the reply. Try rephrasing your question.';
+            }
+            if (!reply) break;
 
-          if (text) {
             storage.set(CACHED_MODEL_STORAGE, model);
-            return text.trim();
+            return reply;
+          }
+          if (partialReply) {
+            return `${partialReply}\n\n*Gemini reached its response limit. Ask for a shorter answer or ask Coach to continue from here.*`;
           }
         } catch (err: any) {
           lastErrorMsg = err.message || 'Network request failed';

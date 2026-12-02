@@ -44,6 +44,12 @@ export function usePlanner(activities: Activity[]) {
     return updated;
   };
 
+  const applyWeekAdjustment: typeof plannerService.applyWeekAdjustment = async (adjustment) => {
+    const updated = await plannerService.applyWeekAdjustment(adjustment);
+    setPlan(updated);
+    return updated;
+  };
+
   const calendarPlan = useMemo(() => {
     if (!plan || plan.weekStartDate !== getCurrentWeekMonday()) return plan;
 
@@ -61,6 +67,7 @@ export function usePlanner(activities: Activity[]) {
 
   return {
     applyTodayChange,
+    applyWeekAdjustment,
     plan: calendarPlan,
     loading,
     toggleComplete,

@@ -12,6 +12,7 @@ import { DashboardView } from './components/dashboard/DashboardView';
 import { ActivityListView } from './components/activities/ActivityListView';
 import { ActivityFormModal } from './components/activities/ActivityFormModal';
 import { RecoveryCheckInView } from './components/recovery/RecoveryCheckInView';
+import { WeekReviewDialog } from './components/planner/WeekReviewDialog';
 import { WeeklyPlannerView } from './components/planner/WeeklyPlannerView';
 import { HalfMarathonGoalView } from './components/goal/HalfMarathonGoalView';
 import { CoachRecommendationsView } from './components/coach/CoachRecommendationsView';
@@ -26,6 +27,8 @@ import { SUPABASE_SQL_SCHEMA } from './services/supabaseClient';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+  const [showRunSaved, setShowRunSaved] = useState(false);
+  const [isWeekReviewOpen, setIsWeekReviewOpen] = useState(false);
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
   const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
   const [isDataModalOpen, setIsDataModalOpen] = useState(false);
@@ -120,6 +123,7 @@ export default function App() {
     plan,
     toggleComplete,
     applyTodayChange,
+    applyWeekAdjustment,
     updateWorkout,
     resetPreset,
   } = usePlanner(activities);
@@ -152,6 +156,7 @@ export default function App() {
       await updateActivity(editingActivity.id, data);
     } else {
       await addActivity(data);
+      setShowRunSaved(true);
     }
     await reloadShoes();
   };
@@ -253,6 +258,18 @@ export default function App() {
 
       {/* Desktop / Tablet Sub-Navigation */}
       <Navigation activeTab={activeTab} onTabChange={setActiveTab} />
+      {showRunSaved && plan && !isLogModalOpen && (
+        <div className="mx-auto mt-3 flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 text-sm">
+          <span role="status" className="text-emerald-300">Run saved</span>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => { setShowRunSaved(false); setIsWeekReviewOpen(true); }} className="rounded-lg bg-[#CCFF00] px-3 py-1.5 font-bold text-black">
+              Review my week
+            </button>
+            <button type="button" onClick={() => setShowRunSaved(false)} className="rounded-lg bg-zinc-800 px-3 py-1.5 text-zinc-300">Dismiss</button>
+          </div>
+        </div>
+      )}
+
 
       {/* Main View Area */}
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 pb-24 sm:pb-12">
@@ -309,6 +326,7 @@ export default function App() {
             onToggleComplete={toggleComplete}
             onUpdateWorkout={updateWorkout}
             onResetPreset={resetPreset}
+            onReviewWeek={() => setIsWeekReviewOpen(true)}
           />
         )}
 
@@ -370,6 +388,11 @@ export default function App() {
         shoes={shoes}
         defaultShoeId={defaultShoe?.id || ''}
       />
+
+      {isWeekReviewOpen && plan && (
+        <WeekReviewDialog plan={plan} activities={activities} goal={goalStatus}
+          onApply={applyWeekAdjustment} onClose={() => setIsWeekReviewOpen(false)} />
+      )}
 
       {/* Cloudflare D1 & Sync Management Modal */}
       {isDataModalOpen && (

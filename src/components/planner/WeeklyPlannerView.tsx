@@ -10,6 +10,7 @@ interface WeeklyPlannerViewProps {
   plan: CalendarPlan | null;
   onToggleComplete: (workoutId: string) => Promise<any>;
   onUpdateWorkout: (workoutId: string, updates: Partial<PlannedWorkout>) => Promise<any>;
+  onReviewWeek: () => void;
   onResetPreset: (preset: 'hm_150' | 'base_building' | 'taper_recovery') => Promise<any>;
 }
 
@@ -20,6 +21,7 @@ export const WeeklyPlannerView: React.FC<WeeklyPlannerViewProps> = ({
   onToggleComplete,
   onUpdateWorkout,
   onResetPreset,
+  onReviewWeek,
 }) => {
   const [editingWorkout, setEditingWorkout] = useState<PlannedWorkout | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -73,6 +75,10 @@ export const WeeklyPlannerView: React.FC<WeeklyPlannerViewProps> = ({
             {plan.name} • <span className="text-[#CCFF00] font-semibold">{plan.focus}</span>
           </p>
         </div>
+
+        <button type="button" onClick={onReviewWeek} className="rounded-xl border border-[#CCFF00]/30 px-3 py-2 text-xs font-bold text-[#CCFF00]">
+          Review my week
+        </button>
 
         {/* Preset Selector */}
         <div className="relative">

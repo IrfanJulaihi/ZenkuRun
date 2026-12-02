@@ -7,8 +7,7 @@ import { d1SyncService } from './d1SyncService';
 /**
  * Returns the Monday of current week formatted as YYYY-MM-DD
  */
-export function getCurrentWeekMonday(): string {
-  const d = new Date();
+export function getCurrentWeekMonday(d = new Date()): string {
   const day = d.getDay();
   const diff = (day + 6) % 7; // Monday is index 0
   const monday = new Date(d);
@@ -16,17 +15,23 @@ export function getCurrentWeekMonday(): string {
   return monday.toISOString().split('T')[0];
 }
 
-export function getLatestRunsByDay(activities: Activity[], date = new Date()): Map<number, Activity> {
+function getRunsThisWeek(activities: Activity[], date: Date): Activity[] {
   const monday = new Date(date);
   monday.setHours(0, 0, 0, 0);
   monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
   const nextMonday = new Date(monday);
   nextMonday.setDate(nextMonday.getDate() + 7);
 
+  return activities.filter(({ date: value }) => {
+    const runDate = new Date(value);
+    return runDate >= monday && runDate < nextMonday;
+  });
+}
+
+export function getLatestRunsByDay(activities: Activity[], date = new Date()): Map<number, Activity> {
   const result = new Map<number, Activity>();
-  for (const activity of activities) {
+  for (const activity of getRunsThisWeek(activities, date)) {
     const runDate = new Date(activity.date);
-    if (!(runDate >= monday && runDate < nextMonday)) continue;
     const dayIndex = (runDate.getDay() + 6) % 7;
     const previous = result.get(dayIndex);
     if (!previous || runDate.getTime() > Date.parse(previous.date) ||
@@ -36,6 +41,33 @@ export function getLatestRunsByDay(activities: Activity[], date = new Date()): M
   }
   return result;
 }
+
+const hardWorkoutTypes = new Set(['tempo', 'interval', 'hills', 'race', 'long_run']);
+
+export function reviewTrainingWeek(plan: WeeklyPlan, activities: Activity[], now = new Date()) {
+  const runs = getRunsThisWeek(activities, now).filter((run) => Date.parse(run.date) <= now.getTime());
+  const loggedByDay = getLatestRunsByDay(runs, now);
+  const today = (now.getDay() + 6) % 7;
+  const hardRun = runs.find((run) => new Date(run.date).toDateString() === now.toDateString() &&
+    (run.effort >= 7 || hardWorkoutTypes.has(run.workoutType)));
+  const tomorrow = plan.workouts.find((workout) => workout.dayIndex === today + 1);
+  const plannedKm = plan.workouts.reduce((sum, workout) => sum + (workout.targetDistanceKm ?? 0), 0);
+  const hasCurrentPlan = plan.weekStartDate === getCurrentWeekMonday(now);
+  const adjustment = hasCurrentPlan && hardRun && tomorrow && !tomorrow.isCompleted &&
+    !getLatestRunsByDay(activities, now).has(tomorrow.dayIndex) &&
+    tomorrow.workoutType !== 'race' && hardWorkoutTypes.has(tomorrow.workoutType)
+    ? { planId: plan.id, runId: hardRun.id, workout: tomorrow, plannedKm }
+    : null;
+
+  return {
+    plannedKm,
+    loggedKm: runs.reduce((sum, run) => sum + run.distanceKm, 0),
+    completedSessions: plan.workouts.filter((workout) => workout.isCompleted || loggedByDay.has(workout.dayIndex)).length,
+    adjustment,
+  };
+}
+
+export type WeekAdjustment = NonNullable<ReturnType<typeof reviewTrainingWeek>['adjustment']>;
 
 /**
  * Weekly Planner Service
@@ -112,6 +144,27 @@ export const plannerService = {
     return this.saveWeeklyPlan({
       ...plan,
       workouts: plan.workouts.map((entry) => entry.id === original.id ? { ...entry, ...updates } : entry),
+    });
+  },
+
+  async applyWeekAdjustment(expected: WeekAdjustment): Promise<WeeklyPlan> {
+    const plan = await this.getWeeklyPlan();
+    const activities = storage.get<Activity[]>(STORAGE_KEYS.ACTIVITIES, []);
+    const current = reviewTrainingWeek(plan, activities).adjustment;
+    if (!current || current.planId !== expected.planId || current.runId !== expected.runId ||
+        current.plannedKm !== expected.plannedKm || JSON.stringify(current.workout) !== JSON.stringify(expected.workout)) {
+      throw new Error('Your run log or plan changed. Close this review and open it again.');
+    }
+    return this.saveWeeklyPlan({
+      ...plan,
+      workouts: plan.workouts.map((workout) => workout.id === current.workout.id ? {
+        id: workout.id,
+        dayIndex: workout.dayIndex,
+        title: 'Rest & Recovery',
+        workoutType: 'rest',
+        description: 'Take a recovery day after the demanding session you logged.',
+        isCompleted: false,
+      } : workout),
     });
   },
 

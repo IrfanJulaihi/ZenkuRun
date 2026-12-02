@@ -68,7 +68,7 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
   const [height, setHeight] = useState(isFloating ? 520 : 620);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [speechError, setSpeechError] = useState(false);
-  const utteranceRef = useRef<any>(null);
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const resizeOrigin = useRef<{ y: number; height: number } | null>(null);
   const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -105,26 +105,45 @@ export const CoachChatBox: React.FC<CoachChatBoxProps> = ({
     setSpeechError(false);
     if (speakingId === message.id) return;
 
-    try {
-      const utterance = new SpeechSynthesisUtterance(
-        message.text.replace(/^\s*(?:#{1,6}|[-*•])\s+/gm, '').replace(/[*_`]/g, '')
-      );
-      utterance.lang = 'en';
-      utteranceRef.current = utterance;
-      const finish = (failed: boolean) => {
-        if (utteranceRef.current !== utterance) return;
+    const cleaned = message.text
+      .replace(/^\s*(?:#{1,6}|[-*•])\s+/gm, '')
+      .replace(/[*_`]/g, '')
+      .trim();
+    const chunks = cleaned.split(/\n+/u)
+      .flatMap((sentence) => sentence.trim().match(/.{1,160}(?:\s+|$)|.{1,160}/gu) ?? []);
+    const pending = chunks[Symbol.iterator]();
+
+    const playNext = () => {
+      const next = pending.next();
+      if (next.done) {
         utteranceRef.current = null;
         setSpeakingId(null);
-        setSpeechError(failed);
-      };
-      utterance.onend = () => finish(false);
-      utterance.onerror = () => finish(true);
-      setSpeakingId(message.id);
-      window.speechSynthesis.speak(utterance);
-    } catch (err) {
-      setSpeechError(true);
-      setSpeakingId(null);
-    }
+        return;
+      }
+
+      try {
+        const utterance = new SpeechSynthesisUtterance(next.value.trim());
+        utterance.lang = 'en';
+        utteranceRef.current = utterance;
+        utterance.onend = () => {
+          if (utteranceRef.current === utterance) playNext();
+        };
+        utterance.onerror = () => {
+          if (utteranceRef.current !== utterance) return;
+          utteranceRef.current = null;
+          setSpeakingId(null);
+          setSpeechError(true);
+        };
+        window.speechSynthesis.speak(utterance);
+      } catch {
+        utteranceRef.current = null;
+        setSpeechError(true);
+        setSpeakingId(null);
+      }
+    };
+
+    setSpeakingId(message.id);
+    playNext();
   };
 
   const resizeChat = (nextHeight: number) => {
