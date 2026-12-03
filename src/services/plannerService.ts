@@ -86,7 +86,6 @@ export const plannerService = {
         focus: 'Threshold & Long Run Stamina',
         workouts: DEFAULT_HM_PLAN_WORKOUTS,
       };
-      storage.set(STORAGE_KEYS.WEEKLY_PLAN, initialPlan);
       return initialPlan;
     }
 

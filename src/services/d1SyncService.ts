@@ -1,254 +1,209 @@
 import { storage, STORAGE_KEYS } from './storage';
-import { Activity } from '../types/activity';
-import { RecoveryCheckIn } from '../types/recovery';
-import { RunningShoe } from '../types/gear';
-import { WeeklyPlan } from '../types/planner';
+import { fingerprint, recordKey, SYNC_COLLECTIONS, type SyncChange, type SyncRecord, type SyncValue } from '../sync/protocol';
 
 export type SyncState = 'idle' | 'syncing' | 'synced' | 'offline' | 'error';
+type SyncListener = (state: SyncState, message?: string) => void;
+type Mark = { revision: number; hash: string };
+const META = 'zenkurun_cloud_baseline_v2';
+const fields = {
+  activities: STORAGE_KEYS.ACTIVITIES, recovery: STORAGE_KEYS.RECOVERY, shoes: STORAGE_KEYS.SHOES,
+  weeklyPlan: STORAGE_KEYS.WEEKLY_PLAN, goalSettings: STORAGE_KEYS.GOAL_SETTINGS,
+};
+const isLoopback = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !import.meta.env.VITE_LOCAL_SYNC;
+const events = new Set<SyncListener>();
+let timer: ReturnType<typeof setTimeout> | undefined;
+let busy = false, again = false;
+let lastState: SyncState = 'idle';
+let lastMessage: string | undefined;
+let onUpdate: (() => void) | undefined;
 
-export interface SyncResult {
-  success: boolean;
-  message: string;
-  activitiesCount?: number;
-  recoveryCount?: number;
-  shoesCount?: number;
-  timestamp?: string;
+function notify(state: SyncState, message?: string) {
+  lastState = state; lastMessage = message;
+  events.forEach(cb => cb(state, message));
+}
+function snapshot() {
+  const output = new Map<string, SyncValue>();
+  for (const kind of SYNC_COLLECTIONS) {
+    const local = storage.get<SyncValue[] | SyncValue | null>(fields[kind], null);
+    if (!local) continue;
+    for (const value of Array.isArray(local) ? local : [local]) {
+      if (!value || typeof value !== 'object') continue;
+      const key = recordKey(kind, value);
+      if (key) output.set(key, value);
+    }
+  }
+  return output;
+}
+function getBaseline() {
+  return new Map<string, Mark>(storage.get<[string, Mark][]>(META, []));
+}
+function writeLocal(data: Map<string, SyncValue>) {
+  for (const kind of SYNC_COLLECTIONS) {
+    const singleton = kind === 'weeklyPlan' || kind === 'goalSettings';
+    const next = singleton ? data.get(kind) ?? null :
+      [...data].filter(([key]) => key.startsWith(kind + ':')).map(([, value]) => value)
+        .sort((a, b) => String(b.date ?? b.createdAt ?? '').localeCompare(String(a.date ?? a.createdAt ?? ''))
+          || String(a.id ?? '').localeCompare(String(b.id ?? '')));
+    const old = storage.get<SyncValue | SyncValue[] | null>(fields[kind], singleton ? null : []);
+    if (JSON.stringify(old) !== JSON.stringify(next) && !storage.set(fields[kind], next, false)) {
+      throw new Error('Device storage is full. Cloud data was not fully downloaded.');
+    }
+  }
+}
+function changes(local: Map<string, SyncValue>, base: Map<string, Mark>): SyncChange[] {
+  return [...new Set([...local.keys(), ...base.keys()])].flatMap(key => {
+    const mark = base.get(key);
+    const value = local.get(key) ?? null;
+    return fingerprint(value) === (mark?.hash ?? '') ? [] : [{ key, value, base: mark?.revision ?? 0 }];
+  });
+}
+function selectBatch(pending: SyncChange[]) {
+  const selected: SyncChange[] = [];
+  let bytes = 2;
+  let oversized = false;
+  for (const c of pending) {
+    const size = new TextEncoder().encode(JSON.stringify(c)).byteLength + 1;
+    if (size > 1_500_000) { oversized = true; continue; }
+    if (selected.length === 30 || bytes + size > 1_500_000) break;
+    selected.push(c); bytes += size;
+  }
+  return { selected, oversized };
+}
+function view(response: Response) {
+  return response.json().catch(() => null);
+}
+function isSyncView(value: any): value is { version: 2; records: SyncRecord[]; conflicts: string[] } {
+  return value?.version === 2 && Array.isArray(value.records) && Array.isArray(value.conflicts);
+}
+async function cycle() {
+  if (isLoopback()) { notify('idle', 'Local preview: cloud sync is off.'); return; }
+  if (!navigator.onLine) { notify('offline', 'Offline. Changes are saved on this device.'); return; }
+
+  const before = snapshot();
+  const base = getBaseline();
+  const pending = changes(before, base);
+  const { selected, oversized } = selectBatch(pending);
+  const selectedKeys = new Set(selected.map(c => c.key));
+  const unsentKeys = new Set(pending.filter(c => !selectedKeys.has(c.key)).map(c => c.key));
+  if (selected.length || lastState === 'idle' || lastState === 'offline') notify('syncing', 'Syncing in the background.');
+  const signal = AbortSignal.timeout(15_000);
+  const response = await fetch('/api/sync', {
+    signal, cache: 'no-store', credentials: 'same-origin',
+    ...(selected.length ? {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(selected),
+    } : {}),
+  });
+  const body = await view(response);
+  if (!response.ok || !isSyncView(body)) {
+    if (response.status === 401 || response.status === 403 || response.redirected) {
+      throw new Error('Sign in to the private ZenkuRun site to sync. Changes stay on this device.');
+    }
+    throw new Error('Cloud sync is unavailable. Changes are saved on this device.');
+  }
+
+  const remote = new Map(body.records.map(record => [record.key, record]));
+  const now = snapshot();
+  const applied = new Map(now);
+  const newerBaseline = new Map(base);
+  const conflicts = new Set(body.conflicts);
+  const backup: { key: string; value: SyncValue | null; at: string }[] = [];
+  // Re-read local state after the request so an edit made while waiting survives.
+  for (const key of new Set([...remote.keys(), ...base.keys(), ...now.keys(), ...before.keys()])) {
+    if (unsentKeys.has(key)) continue;
+    const incoming = remote.get(key);
+    const incomingHash = fingerprint(incoming?.value);
+    const beforeHash = fingerprint(before.get(key));
+    const nowHash = fingerprint(now.get(key));
+    const changedInFlight = beforeHash !== nowHash;
+    const accepted = selectedKeys.has(key) && !conflicts.has(key);
+    const acknowledgedRevision = (base.get(key)?.revision ?? 0) + 1;
+    // If another device edited after our write, don't rebase a concurrent local edit onto unseen remote data.
+    if (changedInFlight && !accepted) continue;
+    if (changedInFlight && accepted && incoming && incoming.revision !== acknowledgedRevision) {
+      newerBaseline.set(key, { hash: beforeHash, revision: acknowledgedRevision });
+      continue;
+    }
+    if (incoming) {
+      newerBaseline.set(key, { revision: incoming.revision, hash: incomingHash });
+      if (!changedInFlight) {
+        if (incoming.value) applied.set(key, incoming.value);
+        else applied.delete(key);
+      }
+    } else if (!changedInFlight && base.has(key) && beforeHash === base.get(key)?.hash) {
+      // Server omissions are not deletions (only explicit tombstones are).
+      newerBaseline.delete(key);
+    }
+    if (conflicts.has(key) && beforeHash !== incomingHash) {
+      backup.push({ key, value: before.get(key) ?? null, at: new Date().toISOString() });
+    }
+  }
+  if (backup.length) {
+    const prior = storage.get<typeof backup>(STORAGE_KEYS.SYNC_CONFLICTS, []);
+    // Save rejected edits for recovery before replacing any local data.
+    if (!storage.set(STORAGE_KEYS.SYNC_CONFLICTS, [...prior, ...backup], false)) {
+      throw new Error('Could not save a conflict backup. Your local edit was kept.');
+    }
+  }
+  const changed = [...new Set([...now.keys(), ...applied.keys()])].some(key => fingerprint(now.get(key)) !== fingerprint(applied.get(key)));
+  if (changed) { writeLocal(applied); onUpdate?.(); }
+  if (!storage.set(META, [...newerBaseline], false)) throw new Error('Storage is full; sync could not save its status.');
+  const more = changes(snapshot(), newerBaseline);
+  if (selectBatch(more).selected.length) again = true;
+  if (oversized) notify('error', 'An item is too large for cloud sync and remains on this device.');
+  else if (backup.length || storage.get<unknown[]>(STORAGE_KEYS.SYNC_CONFLICTS, []).length) {
+    notify('error', 'A newer cloud edit won. Your other copy is saved in Export JSON.');
+  } else notify('synced', 'Up to date across devices.');
 }
 
-type SyncListener = (state: SyncState, message?: string) => void;
-
-let autoSyncTimeout: any = null;
-let currentSyncState: SyncState = 'idle';
-const syncListeners: Set<SyncListener> = new Set();
-
+async function run() {
+  if (busy) { again = true; return; }
+  busy = true;
+  again = false;
+  try {
+    if ('locks' in navigator && navigator.locks) await navigator.locks.request('zenkurun-sync-v2', cycle);
+    else await cycle();
+  } catch (error) {
+    notify(navigator.onLine ? 'error' : 'offline', error instanceof Error ? error.message : 'Sync paused; changes are saved locally.');
+  } finally {
+    busy = false;
+    if (again && onUpdate) d1SyncService.scheduleAutoSync(100);
+  }
+}
 export const d1SyncService = {
-  subscribe(listener: SyncListener): () => void {
-    syncListeners.add(listener);
-    listener(currentSyncState);
-    return () => syncListeners.delete(listener);
+  subscribe(listener: SyncListener) {
+    events.add(listener); listener(lastState, lastMessage);
+    return () => { events.delete(listener); };
   },
-
-  notify(state: SyncState, message?: string) {
-    currentSyncState = state;
-    syncListeners.forEach((l) => l(state, message));
+  scheduleAutoSync(delay = 650) {
+    if (!onUpdate) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => { void run(); }, delay);
   },
-
-  getSyncState(): SyncState {
-    return currentSyncState;
-  },
-
-  getLastSyncTime(): string | null {
-    return localStorage.getItem('zenkurun_last_d1_sync');
-  },
-
-  /**
-   * Triggers a debounced background sync (waits 800ms after last local edit)
-   */
-  scheduleAutoSync(): void {
-    if (!navigator.onLine) {
-      this.notify('offline', 'Offline (changes stored locally)');
-      return;
-    }
-
-    if (autoSyncTimeout) {
-      clearTimeout(autoSyncTimeout);
-    }
-
-    this.notify('idle', 'Queued for cloud sync...');
-
-    autoSyncTimeout = setTimeout(async () => {
-      this.notify('syncing', 'Syncing changes to Cloudflare D1...');
-      const res = await this.pushLocalToD1();
-      if (res.success) {
-        this.notify('synced', `Saved to Cloud (${res.timestamp})`);
-        // Reset to idle after 4 seconds
-        setTimeout(() => {
-          if (currentSyncState === 'synced') {
-            this.notify('idle');
-          }
-        }, 4000);
-      } else {
-        this.notify('error', res.message);
-      }
-    }, 800);
-  },
-
-  /**
-   * Pushes all LocalStorage data to the Cloudflare D1 Database via /api/sync
-   */
-  async pushLocalToD1(): Promise<SyncResult> {
-    const activities = storage.get<Activity[]>(STORAGE_KEYS.ACTIVITIES, []);
-    const recovery = storage.get<RecoveryCheckIn[]>(STORAGE_KEYS.RECOVERY, []);
-    const shoes = storage.get<RunningShoe[]>(STORAGE_KEYS.SHOES, []);
-    const weeklyPlan = storage.get<WeeklyPlan | null>(STORAGE_KEYS.WEEKLY_PLAN, null);
-
-    try {
-      const response = await fetch('/api/sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          activities,
-          recovery,
-          shoes,
-          weeklyPlan,
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || `HTTP ${response.status}: Failed to sync to D1`);
-      }
-
-      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      localStorage.setItem('zenkurun_last_d1_sync', new Date().toISOString());
-
-      return {
-        success: true,
-        message: `Synced ${activities.length} runs, ${recovery.length} check-ins, ${shoes.length} shoes to Cloudflare D1 at ${nowStr}`,
-        activitiesCount: activities.length,
-        recoveryCount: recovery.length,
-        shoesCount: shoes.length,
-        timestamp: nowStr,
-      };
-    } catch (err: any) {
-      console.warn('Cloudflare D1 push error:', err);
-      return {
-        success: false,
-        message: err.message || 'Could not connect to Cloudflare D1 API.',
-      };
-    }
-  },
-
-  /**
-   * Pulls data from Cloudflare D1 Database and merges into LocalStorage
-   */
-  async pullD1ToLocal(): Promise<SyncResult> {
-    try {
-      const response = await fetch('/api/sync', {
-        method: 'GET',
-        headers: { 'Content-Type': 'application/json' },
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || `HTTP ${response.status}: Failed to fetch from D1`);
-      }
-
-      const cloudData = await response.json();
-
-      // Merge activities (prevent duplicates by ID)
-      const localActivities = storage.get<Activity[]>(STORAGE_KEYS.ACTIVITIES, []);
-      const localIds = new Set(localActivities.map((a) => a.id));
-      const incomingActivities: Activity[] = (cloudData.activities || []).map((db: any) => ({
-        id: db.id,
-        date: db.date,
-        distanceKm: db.distance_km,
-        durationSeconds: db.duration_seconds,
-        workoutType: db.workout_type,
-        location: db.location ?? undefined,
-        avgHeartRate: db.avg_heart_rate ?? undefined,
-        maxHeartRate: db.max_heart_rate ?? undefined,
-        effort: db.effort,
-        cadence: db.cadence ?? undefined,
-        terrain: db.terrain ?? undefined,
-        feeling: db.feeling ?? undefined,
-        shoeId: db.shoe_id ?? undefined,
-        notes: db.notes ?? undefined,
-        createdAt: db.created_at,
-        updatedAt: db.updated_at,
-      }));
-
-      const mergedActivities = [...localActivities];
-      incomingActivities.forEach((inc) => {
-        if (!localIds.has(inc.id)) {
-          mergedActivities.push(inc);
-        }
-      });
-      storage.set(STORAGE_KEYS.ACTIVITIES, mergedActivities);
-
-      // Merge shoes
-      const localShoes = storage.get<RunningShoe[]>(STORAGE_KEYS.SHOES, []);
-      const localShoeIds = new Set(localShoes.map((s) => s.id));
-      const incomingShoes: RunningShoe[] = (cloudData.shoes || []).map((db: any) => ({
-        id: db.id,
-        name: db.name,
-        brand: db.brand,
-        maxMileageKm: db.max_mileage_km,
-        initialMileageKm: db.initial_mileage_km,
-        currentMileageKm: db.initial_mileage_km,
-        isDefault: Boolean(db.is_default),
-        isRetired: Boolean(db.is_retired),
-        imageUrl: db.image_url ?? undefined,
-        purchaseDate: db.purchase_date ?? undefined,
-        notes: db.notes ?? undefined,
-        createdAt: db.created_at,
-        updatedAt: db.updated_at,
-      }));
-
-      const mergedShoes = [...localShoes];
-      incomingShoes.forEach((inc) => {
-        if (!localShoeIds.has(inc.id)) {
-          mergedShoes.push(inc);
-        }
-      });
-      storage.set(STORAGE_KEYS.SHOES, mergedShoes);
-
-      // Merge recovery
-      const localRecovery = storage.get<RecoveryCheckIn[]>(STORAGE_KEYS.RECOVERY, []);
-      const localRecDates = new Set(localRecovery.map((r) => r.date));
-      const incomingRecovery: RecoveryCheckIn[] = (cloudData.recovery || []).map((db: any) => ({
-        id: db.id,
-        date: db.date,
-        sleepHours: db.sleep_hours,
-        sleepQuality: db.sleep_quality,
-        muscleSoreness: db.muscle_soreness,
-        sorenessAreas: typeof db.soreness_areas === 'string' ? JSON.parse(db.soreness_areas || '[]') : db.soreness_areas || [],
-        energyLevel: db.energy_level,
-        mentalReadiness: db.mental_readiness,
-        restingHeartRate: db.resting_heart_rate ?? undefined,
-        readinessScore: db.readiness_score,
-        notes: db.notes ?? undefined,
-        createdAt: db.created_at,
-      }));
-
-      const mergedRecovery = [...localRecovery];
-      incomingRecovery.forEach((inc) => {
-        if (!localRecDates.has(inc.date)) {
-          mergedRecovery.push(inc);
-        }
-      });
-      storage.set(STORAGE_KEYS.RECOVERY, mergedRecovery);
-
-      // Weekly plan
-      if (cloudData.weeklyPlan) {
-        const dbPlan = cloudData.weeklyPlan;
-        const incomingPlan: WeeklyPlan = {
-          id: dbPlan.id,
-          weekStartDate: dbPlan.week_start_date,
-          name: dbPlan.name,
-          focus: dbPlan.focus,
-          workouts: typeof dbPlan.workouts === 'string' ? JSON.parse(dbPlan.workouts || '[]') : dbPlan.workouts || [],
-        };
-        storage.set(STORAGE_KEYS.WEEKLY_PLAN, incomingPlan);
-      }
-
-      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      localStorage.setItem('zenkurun_last_d1_sync', new Date().toISOString());
-
-      return {
-        success: true,
-        message: `Restored ${incomingActivities.length} runs, ${incomingRecovery.length} check-ins, ${incomingShoes.length} shoes from Cloudflare D1`,
-        activitiesCount: incomingActivities.length,
-        recoveryCount: incomingRecovery.length,
-        shoesCount: incomingShoes.length,
-        timestamp: nowStr,
-      };
-    } catch (err: any) {
-      console.warn('Cloudflare D1 pull error:', err);
-      return {
-        success: false,
-        message: err.message || 'Could not fetch from Cloudflare D1 API.',
-      };
-    }
+  start(apply: () => void) {
+    onUpdate = apply;
+    const wake = () => { if (document.visibilityState !== 'hidden') this.scheduleAutoSync(0); };
+    const offline = () => notify('offline', 'Offline. Changes are saved on this device.');
+    const localChange = () => this.scheduleAutoSync();
+    const tabChange = (event: StorageEvent) => {
+      if (event.key && Object.values(fields).includes(event.key)) { apply(); localChange(); }
+    };
+    window.addEventListener('online', wake);
+    window.addEventListener('offline', offline);
+    window.addEventListener('focus', wake);
+    window.addEventListener('zenkurun-local-change', localChange);
+    window.addEventListener('storage', tabChange);
+    document.addEventListener('visibilitychange', wake);
+    const interval = setInterval(wake, 25_000);
+    wake();
+    return () => {
+      onUpdate = undefined;
+      clearTimeout(timer); clearInterval(interval);
+      window.removeEventListener('online', wake);
+      window.removeEventListener('offline', offline);
+      window.removeEventListener('focus', wake);
+      window.removeEventListener('zenkurun-local-change', localChange);
+      window.removeEventListener('storage', tabChange);
+      document.removeEventListener('visibilitychange', wake);
+    };
   },
 };

@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { Activity } from '../types/activity';
 import { HalfMarathonGoal } from '../types/goal';
 import { calculateHalfMarathonGoalStatus } from '../services/goalEngine';
@@ -10,12 +10,11 @@ interface StoredGoalSettings {
 }
 
 export function useGoalTracker(activities: Activity[]) {
-  const [goalSettings, setGoalSettings] = useState<StoredGoalSettings>(() => {
-    return storage.get<StoredGoalSettings>(STORAGE_KEYS.GOAL_SETTINGS, {
-      // Default race date 8 weeks in the future for training horizon
-      targetRaceDate: new Date(Date.now() + 8 * 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    });
-  });
+  const loadGoal = useCallback(() => storage.get<StoredGoalSettings>(STORAGE_KEYS.GOAL_SETTINGS, {
+    targetRaceDate: new Date(Date.now() + 8 * 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+  }), []);
+  const [goalSettings, setGoalSettings] = useState<StoredGoalSettings>(loadGoal);
+  const reload = useCallback(() => setGoalSettings(loadGoal()), [loadGoal]);
 
   const updateRaceDate = (dateStr: string) => {
     const updated = { ...goalSettings, targetRaceDate: dateStr };
@@ -41,5 +40,6 @@ export function useGoalTracker(activities: Activity[]) {
     targetRaceDate: goalSettings.targetRaceDate,
     updateRaceDate,
     daysUntilRace,
+    reload,
   };
 }

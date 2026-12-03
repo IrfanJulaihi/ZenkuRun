@@ -22,8 +22,7 @@ import { InstallPwaPrompt } from './components/common/InstallPwaPrompt';
 import { Modal } from './components/common/Modal';
 import { storage } from './services/storage';
 import { d1SyncService, SyncState } from './services/d1SyncService';
-import { Database, Download, Upload, ShieldCheck, Cloud, Server, RefreshCw, CheckCircle2, ArrowUpCircle, ArrowDownCircle, MessageSquare, Bot } from 'lucide-react';
-import { SUPABASE_SQL_SCHEMA } from './services/supabaseClient';
+import { Database, Download, Upload, ShieldCheck, MessageSquare, Bot } from 'lucide-react';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
@@ -32,56 +31,10 @@ export default function App() {
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
   const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
   const [isDataModalOpen, setIsDataModalOpen] = useState(false);
-  const [dbTab, setDbTab] = useState<'d1' | 'supabase'>('d1');
   const [importStatus, setImportStatus] = useState<string | null>(null);
-  const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatusMessage, setSyncStatusMessage] = useState<string | null>(null);
   const [syncState, setSyncState] = useState<SyncState>('idle');
   const [isFloatingChatOpen, setIsFloatingChatOpen] = useState(false);
-
-  // Subscribe to real-time Cloudflare D1 auto-sync notifications and network events
-  useEffect(() => {
-    const unsubscribe = d1SyncService.subscribe((state, msg) => {
-      setSyncState(state);
-      if (msg) {
-        setSyncStatusMessage(msg);
-        if (state === 'synced' || state === 'idle') {
-          setTimeout(() => setSyncStatusMessage(null), 4000);
-        }
-      }
-    });
-
-    const handleOnline = () => {
-      // Reconnected to internet, trigger auto-sync
-      d1SyncService.scheduleAutoSync();
-    };
-
-    const handleOffline = () => {
-      setSyncState('offline');
-      setSyncStatusMessage('Offline mode — runs will sync when connection returns');
-      setTimeout(() => setSyncStatusMessage(null), 5000);
-    };
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-
-    // Initial background pull on load if running on live domain
-    if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-      d1SyncService.pullD1ToLocal().then((res) => {
-        if (res.success && (res.activitiesCount || 0) > 0) {
-          reloadActivities();
-          reloadRecovery();
-          reloadShoes();
-        }
-      });
-    }
-
-    return () => {
-      unsubscribe();
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
 
   // Core Activity Tracking Hook
   const {
@@ -126,6 +79,7 @@ export default function App() {
     applyWeekAdjustment,
     updateWorkout,
     resetPreset,
+    reload: reloadPlan,
   } = usePlanner(activities);
 
   // 1:50 Half Marathon Goal Tracker Hook
@@ -134,7 +88,23 @@ export default function App() {
     targetRaceDate,
     updateRaceDate,
     daysUntilRace,
+    reload: reloadGoal,
   } = useGoalTracker(activities);
+
+  useEffect(() => {
+    const unsubscribe = d1SyncService.subscribe((state, message) => {
+      setSyncState(state);
+      setSyncStatusMessage(message ?? null);
+    });
+    const stop = d1SyncService.start(() => {
+      void reloadActivities();
+      void reloadRecovery();
+      void reloadShoes();
+      void reloadPlan();
+      reloadGoal();
+    });
+    return () => { stop(); unsubscribe(); };
+  }, [reloadActivities, reloadRecovery, reloadShoes, reloadPlan, reloadGoal]);
 
   // Adaptive Coach Engine computation
   const coachRecommendation = useMemo(() => {
@@ -166,38 +136,6 @@ export default function App() {
     await reloadShoes();
   };
 
-  // Cloudflare D1 Sync Handlers
-  const handlePushToD1 = async () => {
-    setIsSyncing(true);
-    setSyncStatusMessage(null);
-    try {
-      const res = await d1SyncService.pushLocalToD1();
-      setSyncStatusMessage(res.message);
-      if (res.success) {
-        setTimeout(() => setSyncStatusMessage(null), 5000);
-      }
-    } finally {
-      setIsSyncing(false);
-    }
-  };
-
-  const handlePullFromD1 = async () => {
-    setIsSyncing(true);
-    setSyncStatusMessage(null);
-    try {
-      const res = await d1SyncService.pullD1ToLocal();
-      setSyncStatusMessage(res.message);
-      if (res.success) {
-        await reloadActivities();
-        await reloadRecovery();
-        await reloadShoes();
-        setTimeout(() => setSyncStatusMessage(null), 5000);
-      }
-    } finally {
-      setIsSyncing(false);
-    }
-  };
-
   // Export / Backup handler
   const handleExportData = () => {
     const jsonStr = storage.exportData();
@@ -220,10 +158,12 @@ export default function App() {
       const content = event.target?.result as string;
       const success = storage.importData(content);
       if (success) {
-        setImportStatus('Backup successfully restored! Refreshing...');
+        setImportStatus('Missing items imported. Existing entries were kept.');
         await reloadActivities();
         await reloadRecovery();
         await reloadShoes();
+        await reloadPlan();
+        reloadGoal();
         setTimeout(() => {
           setImportStatus(null);
           setIsDataModalOpen(false);
@@ -242,17 +182,13 @@ export default function App() {
         onOpenLogModal={handleOpenNewLog}
         latestRecovery={latestCheckIn}
         onNavigateToRecovery={() => setActiveTab('recovery')}
-        onSyncD1={handlePushToD1}
-        isSyncing={isSyncing}
         syncState={syncState}
         syncMessage={syncStatusMessage || undefined}
       />
 
-      {/* Sync Status Banner */}
-      {syncStatusMessage && (
-        <div className="bg-[#12151B] border-b border-[#CCFF00]/40 px-4 py-2 text-center text-xs text-[#CCFF00] font-semibold flex items-center justify-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-[#CCFF00]" />
-          <span>{syncStatusMessage}</span>
+      {syncState === 'error' && syncStatusMessage && (
+        <div role="status" className="bg-[#12151B] border-b border-amber-400/30 px-4 py-2 text-center text-xs text-amber-300">
+          {syncStatusMessage}
         </div>
       )}
 
@@ -373,7 +309,7 @@ export default function App() {
               className="text-xs text-zinc-400 hover:text-[#CCFF00] flex items-center gap-1.5 transition"
             >
               <Database className="w-3.5 h-3.5 text-[#CCFF00]" />
-              <span>Cloudflare D1 & Sync</span>
+              <span>Sync & backups</span>
             </button>
           </div>
         </footer>
@@ -394,76 +330,26 @@ export default function App() {
           onApply={applyWeekAdjustment} onClose={() => setIsWeekReviewOpen(false)} />
       )}
 
-      {/* Cloudflare D1 & Sync Management Modal */}
+      {/* Sync & backups Management Modal */}
       {isDataModalOpen && (
         <Modal
           isOpen={true}
           onClose={() => setIsDataModalOpen(false)}
-          title="Cloudflare D1 Cloud Sync"
-          subtitle="Sync your browser's local activities, recovery, and shoe gear with Cloudflare D1."
+          title="Sync & backups"
+          subtitle="Your changes sync in the background when the private site is open."
           maxWidth="max-w-xl"
         >
           <div className="space-y-4 text-xs">
-            {syncStatusMessage && (
-              <div className="p-3 rounded-xl bg-[#CCFF00]/10 border border-[#CCFF00]/30 text-[#CCFF00] font-semibold flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-[#CCFF00]" />
-                <span>{syncStatusMessage}</span>
-              </div>
-            )}
-
-            {/* Live 1-Click Cloudflare D1 Sync Card */}
-            <div className="p-4 bg-gradient-to-br from-[#12151B] to-[#181D26] border-2 border-[#CCFF00]/30 rounded-2xl space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-white font-bold">
-                  <Cloud className="w-5 h-5 text-[#CCFF00]" />
-                  <span className="text-sm">Cloudflare D1 Cloud Sync</span>
-                </div>
-                <span className="text-[10px] uppercase font-mono font-bold text-[#CCFF00] bg-[#CCFF00]/10 px-2 py-0.5 rounded">
-                  Connected
-                </span>
-              </div>
-
-              <p className="text-zinc-300 text-xs leading-relaxed">
-                Sync all workouts and shoe mileage between your browser's storage and your Cloudflare D1 database.
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                <button
-                  onClick={handlePushToD1}
-                  disabled={isSyncing}
-                  className="flex items-center justify-center gap-2 p-3 rounded-xl bg-[#CCFF00] hover:bg-[#d6ff2b] text-black font-bold shadow-md shadow-[#CCFF00]/15 transition disabled:opacity-50"
-                >
-                  {isSyncing ? (
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <ArrowUpCircle className="w-4 h-4 stroke-[2.5]" />
-                  )}
-                  <span>Upload Local to D1</span>
-                </button>
-
-                <button
-                  onClick={handlePullFromD1}
-                  disabled={isSyncing}
-                  className="flex items-center justify-center gap-2 p-3 rounded-xl bg-zinc-800 hover:bg-zinc-750 text-white font-bold border border-zinc-700 transition disabled:opacity-50"
-                >
-                  {isSyncing ? (
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <ArrowDownCircle className="w-4 h-4 text-[#CCFF00]" />
-                  )}
-                  <span>Download D1 to Browser</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Offline & Data Policy */}
             <div className="p-3.5 bg-[#090B0E] border border-zinc-800 rounded-xl space-y-2">
               <div className="flex items-center gap-2 text-white font-bold">
                 <ShieldCheck className="w-4 h-4 text-[#CCFF00]" />
-                <span>Zero Data Loss Policy</span>
+                <span>Automatic sync</span>
               </div>
+              <p role="status" className="text-zinc-300 leading-relaxed">
+                {syncStatusMessage ?? 'Waiting to sync.'}
+              </p>
               <p className="text-zinc-400 leading-relaxed">
-                Runs logged offline on your phone are saved in local storage. When you reconnect or open the app, tap <strong>Upload Local to D1</strong> to back them up to the cloud!
+                Offline edits are saved on this device and sync when you reopen the app or reconnect.
               </p>
             </div>
 
@@ -494,6 +380,7 @@ export default function App() {
               </div>
             </div>
 
+            {importStatus && <p role="status" className="text-zinc-300">{importStatus}</p>}
             <div className="flex justify-end pt-2">
               <button
                 onClick={() => setIsDataModalOpen(false)}

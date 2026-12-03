@@ -8,8 +8,6 @@ interface HeaderProps {
   onOpenLogModal: () => void;
   latestRecovery: RecoveryCheckIn | null;
   onNavigateToRecovery: () => void;
-  onSyncD1?: () => void;
-  isSyncing?: boolean;
   syncState?: SyncState;
   syncMessage?: string;
 }
@@ -18,8 +16,6 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenLogModal,
   latestRecovery,
   onNavigateToRecovery,
-  onSyncD1,
-  isSyncing = false,
   syncState = 'idle',
   syncMessage,
 }) => {
@@ -83,12 +79,10 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Right Actions */}
         <div className="flex items-center gap-2 sm:gap-3">
           {/* Cloud Auto-Sync Live Status Pill */}
-          {onSyncD1 && (
-            <button
-              onClick={onSyncD1}
-              disabled={isSyncing || syncState === 'syncing'}
+          <span
+              role="status"
               className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold transition border ${
-                syncState === 'syncing' || isSyncing
+                syncState === 'syncing'
                   ? 'bg-[#CCFF00]/10 border-[#CCFF00]/40 text-[#CCFF00]'
                   : syncState === 'synced'
                   ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
@@ -100,7 +94,7 @@ export const Header: React.FC<HeaderProps> = ({
               }`}
               title={syncMessage || 'Auto-Sync Active with Cloudflare D1'}
             >
-              {syncState === 'syncing' || isSyncing ? (
+              {syncState === 'syncing' ? (
                 <RefreshCw className="w-3.5 h-3.5 text-[#CCFF00] animate-spin" />
               ) : syncState === 'synced' ? (
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
@@ -112,7 +106,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <Cloud className="w-3.5 h-3.5 text-[#CCFF00]" />
               )}
               <span className="hidden sm:inline">
-                {syncState === 'syncing' || isSyncing
+                {syncState === 'syncing'
                   ? 'Syncing...'
                   : syncState === 'synced'
                   ? 'Cloud Synced'
@@ -120,15 +114,15 @@ export const Header: React.FC<HeaderProps> = ({
                   ? 'Offline'
                   : syncState === 'error'
                   ? 'Sync Issue'
-                  : 'Cloud D1'}
+                  : 'Auto-sync'}
               </span>
-            </button>
-          )}
+          </span>
 
           {getReadinessBadge()}
 
           <button
             onClick={onOpenLogModal}
+            aria-label="Log Run"
             className="flex items-center gap-1.5 bg-[#CCFF00] hover:bg-[#d6ff33] text-black text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-xl shadow-md shadow-[#CCFF00]/15 active:scale-95 transition"
           >
             <Plus className="w-4 h-4 stroke-[3]" />

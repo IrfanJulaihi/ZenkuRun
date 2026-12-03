@@ -9,6 +9,7 @@ const STORAGE_KEYS = {
   SHOES: 'zenkurun_shoes_v1',
   USER_PROFILE: 'zenkurun_profile_v1',
   GOAL_SETTINGS: 'zenkurun_goal_v1',
+  SYNC_CONFLICTS: 'zenkurun_sync_conflicts_v2',
 };
 
 export const storage = {
@@ -23,11 +24,16 @@ export const storage = {
     }
   },
 
-  set<T>(key: string, value: T): void {
+  set<T>(key: string, value: T, notify = true): boolean {
     try {
       localStorage.setItem(key, JSON.stringify(value));
+      if (notify && key !== STORAGE_KEYS.SYNC_CONFLICTS && Object.values(STORAGE_KEYS).includes(key)) {
+        window.dispatchEvent(new Event('zenkurun-local-change'));
+      }
+      return true;
     } catch (error) {
       console.error(`Error saving to localStorage key "${key}":`, error);
+      return false;
     }
   },
 
@@ -54,6 +60,7 @@ export const storage = {
       shoes: storage.get(STORAGE_KEYS.SHOES, []),
       weeklyPlan: storage.get(STORAGE_KEYS.WEEKLY_PLAN, null),
       goalSettings: storage.get(STORAGE_KEYS.GOAL_SETTINGS, null),
+      syncConflicts: storage.get(STORAGE_KEYS.SYNC_CONFLICTS, []),
       exportedAt: new Date().toISOString(),
       app: 'ZenkuRun by ZenKuDoZ',
     };
@@ -63,21 +70,26 @@ export const storage = {
   importData(jsonString: string): boolean {
     try {
       const parsed = JSON.parse(jsonString);
-      if (Array.isArray(parsed.activities)) {
-        storage.set(STORAGE_KEYS.ACTIVITIES, parsed.activities);
-      }
-      if (Array.isArray(parsed.recovery)) {
-        storage.set(STORAGE_KEYS.RECOVERY, parsed.recovery);
-      }
-      if (Array.isArray(parsed.shoes)) {
-        storage.set(STORAGE_KEYS.SHOES, parsed.shoes);
-      }
-      if (parsed.weeklyPlan) {
-        storage.set(STORAGE_KEYS.WEEKLY_PLAN, parsed.weeklyPlan);
-      }
-      if (parsed.goalSettings) {
-        storage.set(STORAGE_KEYS.GOAL_SETTINGS, parsed.goalSettings);
-      }
+      if (!parsed || typeof parsed !== 'object' ||
+          ![parsed.activities, parsed.recovery, parsed.shoes].some(Array.isArray)) return false;
+      const importMissing = (key: string, incoming: unknown, identity: string) => {
+        if (!Array.isArray(incoming)) return true;
+        const local = storage.get<Record<string, unknown>[]>(key, []);
+        const ids = new Set(local.map(row => row[identity]));
+        const added = incoming.filter(row => {
+          if (!row || typeof row[identity] !== 'string' || ids.has(row[identity])) return false;
+          ids.add(row[identity]); return true;
+        });
+        return !added.length || storage.set(key, [...local, ...added]);
+      };
+      // Manual file backups are a recovery path, not a whole-cloud replacement operation.
+      if (!importMissing(STORAGE_KEYS.ACTIVITIES, parsed.activities, 'id') ||
+          !importMissing(STORAGE_KEYS.RECOVERY, parsed.recovery, 'date') ||
+          !importMissing(STORAGE_KEYS.SHOES, parsed.shoes, 'id')) return false;
+      if (parsed.weeklyPlan && !storage.get(STORAGE_KEYS.WEEKLY_PLAN, null) &&
+          !storage.set(STORAGE_KEYS.WEEKLY_PLAN, parsed.weeklyPlan)) return false;
+      if (parsed.goalSettings && !storage.get(STORAGE_KEYS.GOAL_SETTINGS, null) &&
+          !storage.set(STORAGE_KEYS.GOAL_SETTINGS, parsed.goalSettings)) return false;
       return true;
     } catch (e) {
       console.error('Failed to import backup data:', e);
