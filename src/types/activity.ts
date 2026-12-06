@@ -18,6 +18,7 @@ export interface Activity {
   durationSeconds: number;
   workoutType: WorkoutType;
   location?: string; // e.g. "Park Loop", "Stadium Track", "Home Neighborhood", "Beach Waterfront"
+  videoUrl?: string | null;
   avgHeartRate?: number;
   maxHeartRate?: number;
   effort: number; // 1-10 RPE scale
@@ -38,6 +39,7 @@ export interface ActivityFormData {
   seconds: string;
   workoutType: WorkoutType;
   location: string;
+  videoUrl: string;
   avgHeartRate: string;
   maxHeartRate: string;
   effort: number;

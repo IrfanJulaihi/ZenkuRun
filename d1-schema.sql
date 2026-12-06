@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS activities (
   duration_seconds INTEGER NOT NULL,
   workout_type TEXT NOT NULL,
   location TEXT,
+  video_url TEXT,
   avg_heart_rate INTEGER,
   max_heart_rate INTEGER,
   effort INTEGER NOT NULL CHECK (effort BETWEEN 1 AND 10),

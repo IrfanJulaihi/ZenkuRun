@@ -1,3 +1,4 @@
+import { parseActivityVideo } from '../../utils/activityVideo';
 import React, { useState, useEffect } from 'react';
 import { Activity, ActivityFormData, TerrainType, WorkoutType, RunFeeling } from '../../types/activity';
 import { RunningShoe } from '../../types/gear';
@@ -31,6 +32,7 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
     seconds: '00',
     workoutType: 'easy',
     location: '',
+    videoUrl: '',
     avgHeartRate: '',
     maxHeartRate: '',
     effort: 5,
@@ -68,6 +70,7 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
         seconds: s.toString().padStart(2, '0'),
         workoutType: editingActivity.workoutType,
         location: editingActivity.location || '',
+        videoUrl: editingActivity.videoUrl || '',
         avgHeartRate: editingActivity.avgHeartRate ? editingActivity.avgHeartRate.toString() : '',
         maxHeartRate: editingActivity.maxHeartRate ? editingActivity.maxHeartRate.toString() : '',
         effort: editingActivity.effort,
@@ -95,6 +98,7 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
         seconds: '00',
         workoutType: 'easy',
         location: '',
+        videoUrl: '',
         avgHeartRate: '',
         maxHeartRate: '',
         effort: 5,
@@ -152,6 +156,13 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
       return;
     }
 
+    const enteredVideo = formData.videoUrl.trim();
+    const video = enteredVideo ? parseActivityVideo(enteredVideo) : null;
+    if (enteredVideo && !video) {
+      setError('Enter a valid HTTPS link for your run video.');
+      return;
+    }
+
     try {
       setIsSubmitting(true);
       setError(null);
@@ -162,6 +173,7 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
         durationSeconds: totalSeconds,
         workoutType: formData.workoutType,
         location: formData.location.trim() || undefined,
+        videoUrl: video?.url ?? null,
         avgHeartRate: formData.avgHeartRate ? parseInt(formData.avgHeartRate, 10) : undefined,
         maxHeartRate: formData.maxHeartRate ? parseInt(formData.maxHeartRate, 10) : undefined,
         effort: formData.effort,
@@ -433,6 +445,15 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
         </div>
 
         {/* Place / Route Location Selector */}
+        <label className="block text-xs font-semibold text-zinc-300">
+          Run video link <span className="font-normal text-zinc-400">(optional)</span>
+          <input type="url" placeholder="YouTube, Google Drive, or video file URL"
+            value={formData.videoUrl}
+            onChange={(event) => setFormData({ ...formData, videoUrl: event.target.value })}
+            className="mt-1 block w-full rounded-xl border border-zinc-700 bg-[#181D26] px-3 py-2 text-xs text-white focus:border-[#CCFF00] focus:outline-none"
+          />
+        </label>
+
         <div>
           <label className="block text-[11px] font-semibold text-zinc-300 mb-1 flex items-center justify-between">
             <span className="flex items-center gap-1">

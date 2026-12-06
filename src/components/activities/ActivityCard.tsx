@@ -8,6 +8,7 @@ import {
   formatDurationHuman,
   formatPace,
 } from '../../utils/formatters';
+import { ActivityVideo } from './ActivityVideo';
 import { RunShareDialog } from './RunShareDialog';
 import { generateActivityCoachInsight } from '../../services/activityCoachFeedback';
 import {
@@ -121,6 +122,8 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
 
       {/* Date */}
       <p className="text-xs text-zinc-400 mb-3">{dateFormatted}</p>
+
+      {activity.videoUrl && <ActivityVideo key={activity.videoUrl} url={activity.videoUrl} />}
 
       {/* Core Metrics Grid */}
       <div className="grid grid-cols-3 gap-2 bg-[#090B0E]/80 border border-zinc-850 rounded-xl p-3 mb-3">

@@ -146,6 +146,7 @@ export const d1SyncService = {
         durationSeconds: db.duration_seconds,
         workoutType: db.workout_type,
         location: db.location ?? undefined,
+        videoUrl: db.video_url ?? null,
         avgHeartRate: db.avg_heart_rate ?? undefined,
         maxHeartRate: db.max_heart_rate ?? undefined,
         effort: db.effort,

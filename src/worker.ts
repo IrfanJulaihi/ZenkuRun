@@ -56,8 +56,8 @@ export default {
           for (const a of activitiesToSave) {
             try {
               await env.DB.prepare(`
-                INSERT INTO activities (id, date, distance_km, duration_seconds, workout_type, location, avg_heart_rate, max_heart_rate, effort, cadence, terrain, feeling, shoe_id, notes)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO activities (id, date, distance_km, duration_seconds, workout_type, location, avg_heart_rate, max_heart_rate, effort, cadence, terrain, feeling, shoe_id, notes, video_url)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                   distance_km = excluded.distance_km,
                   duration_seconds = excluded.duration_seconds,
@@ -71,18 +71,19 @@ export default {
                   feeling = excluded.feeling,
                   shoe_id = excluded.shoe_id,
                   notes = excluded.notes,
+                  video_url = CASE WHEN ? THEN excluded.video_url ELSE activities.video_url END,
                   updated_at = datetime('now')
               `).bind(
                 a.id, a.date, a.distanceKm, a.durationSeconds, a.workoutType,
                 a.location || null, a.avgHeartRate || null, a.maxHeartRate || null,
                 a.effort, a.cadence || null, a.terrain || null, a.feeling || null,
-                a.shoeId || null, a.notes || null
+                a.shoeId || null, a.notes || null, a.videoUrl ?? null, Object.hasOwn(a, "videoUrl") ? 1 : 0
               ).run();
             } catch (actErr: any) {
               if (actErr?.message?.includes('no column named location')) {
                 await env.DB.prepare(`
-                  INSERT INTO activities (id, date, distance_km, duration_seconds, workout_type, avg_heart_rate, max_heart_rate, effort, cadence, terrain, feeling, shoe_id, notes)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                  INSERT INTO activities (id, date, distance_km, duration_seconds, workout_type, avg_heart_rate, max_heart_rate, effort, cadence, terrain, feeling, shoe_id, notes, video_url)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                   ON CONFLICT(id) DO UPDATE SET
                     distance_km = excluded.distance_km,
                     duration_seconds = excluded.duration_seconds,
@@ -95,12 +96,13 @@ export default {
                     feeling = excluded.feeling,
                     shoe_id = excluded.shoe_id,
                     notes = excluded.notes,
+                    video_url = CASE WHEN ? THEN excluded.video_url ELSE activities.video_url END,
                     updated_at = datetime('now')
                 `).bind(
                   a.id, a.date, a.distanceKm, a.durationSeconds, a.workoutType,
                   a.avgHeartRate || null, a.maxHeartRate || null, a.effort,
                   a.cadence || null, a.terrain || null, a.feeling || null,
-                  a.shoeId || null, a.notes || null
+                  a.shoeId || null, a.notes || null, a.videoUrl ?? null, Object.hasOwn(a, "videoUrl") ? 1 : 0
                 ).run();
               } else {
                 throw actErr;
