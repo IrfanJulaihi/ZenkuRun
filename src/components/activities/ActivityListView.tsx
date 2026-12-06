@@ -3,12 +3,13 @@ import { Activity, WorkoutType } from '../../types/activity';
 import { RunningShoe } from '../../types/gear';
 import { ActivityCard } from './ActivityCard';
 import { WORKOUT_TYPES } from '../../utils/constants';
-import { Search, Plus, Footprints } from 'lucide-react';
+import { Search, Plus, Footprints, Film } from 'lucide-react';
 
 interface ActivityListViewProps {
   activities: Activity[];
   shoes?: RunningShoe[];
   onOpenLogModal: () => void;
+  onOpenWeekendRecap: () => void;
   onEditActivity: (activity: Activity) => void;
   onDeleteActivity: (id: string) => void;
   filterType: WorkoutType | 'all';
@@ -23,6 +24,7 @@ export const ActivityListView: React.FC<ActivityListViewProps> = ({
   activities,
   shoes = [],
   onOpenLogModal,
+  onOpenWeekendRecap,
   onEditActivity,
   onDeleteActivity,
   filterType,
@@ -59,13 +61,16 @@ export const ActivityListView: React.FC<ActivityListViewProps> = ({
           </p>
         </div>
 
-        <button
-          onClick={onOpenLogModal}
-          className="flex items-center justify-center gap-1.5 bg-[#CCFF00] hover:bg-[#d7ff36] text-black font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-md shadow-[#CCFF00]/15 transition"
-        >
-          <Plus className="w-4 h-4 stroke-[3]" />
-          <span>Log New Run</span>
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={onOpenWeekendRecap}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 px-3 py-2.5 text-xs font-semibold text-white hover:bg-zinc-800">
+            <Film className="h-4 w-4" aria-hidden="true" /> Weekend recap
+          </button>
+          <button type="button" onClick={onOpenLogModal}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#CCFF00] px-3 py-2.5 text-xs font-bold text-black">
+            <Plus className="h-4 w-4" aria-hidden="true" /> Log run
+          </button>
+        </div>
       </div>
 
       {/* Search and Filters */}

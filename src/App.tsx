@@ -9,6 +9,7 @@ import type { Activity } from './types/activity';
 import { Header } from './components/common/Header';
 import { Navigation, type NavTab } from './components/common/Navigation';
 import { DashboardView } from './components/dashboard/DashboardView';
+import { WeekendRecapDialog } from './components/activities/WeekendRecapDialog';
 import { ActivityListView } from './components/activities/ActivityListView';
 import { ActivityFormModal } from './components/activities/ActivityFormModal';
 import { RecoveryCheckInView } from './components/recovery/RecoveryCheckInView';
@@ -28,6 +29,7 @@ import { SUPABASE_SQL_SCHEMA } from './services/supabaseClient';
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [showRunSaved, setShowRunSaved] = useState(false);
+  const [isWeekendRecapOpen, setIsWeekendRecapOpen] = useState(false);
   const [isWeekReviewOpen, setIsWeekReviewOpen] = useState(false);
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
   const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
@@ -294,6 +296,7 @@ export default function App() {
             activities={filteredActivities}
             shoes={shoes}
             onOpenLogModal={handleOpenNewLog}
+            onOpenWeekendRecap={() => setIsWeekendRecapOpen(true)}
             onEditActivity={handleEditActivity}
             onDeleteActivity={handleDeleteActivity}
             filterType={filter.workoutType || 'all'}
@@ -388,6 +391,10 @@ export default function App() {
         shoes={shoes}
         defaultShoeId={defaultShoe?.id || ''}
       />
+
+      {isWeekendRecapOpen && (
+        <WeekendRecapDialog activities={activities} onClose={() => setIsWeekendRecapOpen(false)} />
+      )}
 
       {isWeekReviewOpen && plan && (
         <WeekReviewDialog plan={plan} activities={activities} goal={goalStatus}

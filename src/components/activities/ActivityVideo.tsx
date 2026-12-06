@@ -2,8 +2,14 @@ import { useState } from 'react';
 import { ExternalLink, Play } from 'lucide-react';
 import { parseActivityVideo } from '../../utils/activityVideo';
 
-export function ActivityVideo({ url }: { url: string }) {
-  const [showPlayer, setShowPlayer] = useState(false);
+interface ActivityVideoProps {
+  url: string;
+  initiallyShowPlayer?: boolean;
+  onEnded?: () => void;
+}
+
+export function ActivityVideo({ url, initiallyShowPlayer = false, onEnded }: ActivityVideoProps) {
+  const [showPlayer, setShowPlayer] = useState(initiallyShowPlayer);
   const [playbackError, setPlaybackError] = useState(false);
   const video = parseActivityVideo(url);
   if (!video) return null;
@@ -28,7 +34,7 @@ export function ActivityVideo({ url }: { url: string }) {
       )}
       {showPlayer && video.kind === 'file' && (
         <video src={video.source} aria-label="Run video player" controls playsInline preload="metadata"
-          onError={() => setPlaybackError(true)} className="aspect-video w-full rounded-lg bg-black" />
+          onEnded={onEnded} onError={() => setPlaybackError(true)} className="aspect-video w-full rounded-lg bg-black" />
       )}
       {showPlayer && playbackError && <p role="status" className="text-xs text-zinc-400">This video couldn’t play here. Try Open video.</p>}
     </section>
