@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Play, Pause, RotateCcw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Play, Pause, RotateCcw, Sparkles } from 'lucide-react';
 import type { Activity } from '../../types/activity';
+import { generateActivityCoachInsight } from '../../services/activityCoachFeedback';
 import { WORKOUT_TYPES } from '../../utils/constants';
 import { formatDistance, formatDuration, formatPace } from '../../utils/formatters';
 import { parseActivityVideo } from '../../utils/activityVideo';
@@ -24,13 +25,17 @@ export function WeekendRecapDialog({ activities, onClose }: { activities: Activi
   const [playing, setPlaying] = useState(false);
   const { start, lastDay, runs, distanceKm, durationSeconds } = recap;
   const run = runs[scene];
+  const insight = run ? generateActivityCoachInsight(run) : null;
+  const finalRun = runs.at(-1);
+  const takeaway = finalRun ? generateActivityCoachInsight(finalRun).suggestedNextLabel : null;
+  const slideDuration = Math.max(6500, (insight?.feedback.trim().split(/\s+/).length ?? 0) * 330);
   const video = run?.videoUrl ? parseActivityVideo(run.videoUrl) : null;
   const timedSlide = Boolean(run && (!video || video.kind === 'link'));
   useEffect(() => {
     if (!playing || !timedSlide) return;
-    const timer = window.setTimeout(() => setScene((current) => current + 1), 4000);
+    const timer = window.setTimeout(() => setScene((current) => current + 1), slideDuration);
     return () => window.clearTimeout(timer);
-  }, [playing, scene, timedSlide]);
+  }, [playing, scene, slideDuration, timedSlide]);
   const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   const button = 'inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-zinc-800 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40';
 
@@ -48,12 +53,27 @@ export function WeekendRecapDialog({ activities, onClose }: { activities: Activi
               </header>
               {run.videoUrl && <ActivityVideo url={run.videoUrl} initiallyShowPlayer autoPlay={playing} onEnded={() => setScene((current) => playing && current === scene ? current + 1 : current)} />}
               <RunStats distance={run.distanceKm} duration={run.durationSeconds} />
+              {insight && (
+                <aside aria-label="Coach Zenku comment" className="space-y-1 rounded-xl border border-[#CCFF00]/20 bg-[#CCFF00]/5 p-3">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-[#CCFF00]">
+                    <Sparkles aria-hidden="true" size={14} /> Coach Zenku
+                  </p>
+                  <p className="text-sm font-bold text-white">{insight.headline}</p>
+                  <p className="text-sm leading-relaxed text-zinc-300">{insight.feedback}</p>
+                </aside>
+              )}
             </section>
           ) : (
             <section aria-live="polite" className="space-y-3 rounded-xl border border-[#CCFF00]/25 p-4">
               <h4 className="text-xl font-bold text-white">Week 1 totals</h4>
               <p className="text-sm text-zinc-300">{runs.length} {runs.length === 1 ? 'run' : 'runs'} logged</p>
               <RunStats distance={distanceKm} duration={durationSeconds} />
+              {takeaway && (
+                <p className="text-sm text-zinc-300">
+                  <strong className="text-[#CCFF00]">Coach’s note after the final run</strong>
+                  <span className="mt-1 block">{takeaway}</span>
+                </p>
+              )}
             </section>
           )}
 
