@@ -1,16 +1,25 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ExternalLink, Play } from 'lucide-react';
 import { parseActivityVideo } from '../../utils/activityVideo';
 
 interface ActivityVideoProps {
   url: string;
   initiallyShowPlayer?: boolean;
+  autoPlay?: boolean;
   onEnded?: () => void;
 }
 
-export function ActivityVideo({ url, initiallyShowPlayer = false, onEnded }: ActivityVideoProps) {
+export function ActivityVideo({ url, initiallyShowPlayer = false, autoPlay, onEnded }: ActivityVideoProps) {
   const [showPlayer, setShowPlayer] = useState(initiallyShowPlayer);
   const [playbackError, setPlaybackError] = useState(false);
+  const playerRef = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player || autoPlay === undefined) return;
+    if (autoPlay) void player.play().catch(() => {});
+    else player.pause();
+  }, [autoPlay, showPlayer]);
+
   const video = parseActivityVideo(url);
   if (!video) return null;
 
@@ -33,7 +42,7 @@ export function ActivityVideo({ url, initiallyShowPlayer = false, onEnded }: Act
           allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="aspect-video min-h-[200px] w-full rounded-lg bg-black" />
       )}
       {showPlayer && video.kind === 'file' && (
-        <video src={video.source} aria-label="Run video player" controls playsInline preload="metadata"
+        <video ref={playerRef} src={video.source} aria-label="Run video player" controls playsInline preload="metadata"
           onEnded={onEnded} onError={() => setPlaybackError(true)} className="aspect-video w-full rounded-lg bg-black" />
       )}
       {showPlayer && playbackError && <p role="status" className="text-xs text-zinc-400">This video couldn’t play here. Try Open video.</p>}
