@@ -8,6 +8,7 @@ interface ModalProps {
   subtitle?: string;
   children: React.ReactNode;
   maxWidth?: string;
+  alignLeft?: boolean;
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -17,6 +18,7 @@ export const Modal: React.FC<ModalProps> = ({
   subtitle,
   children,
   maxWidth = 'max-w-lg',
+  alignLeft = false,
 }) => {
   // Prevent body scrolling when modal is open
   useEffect(() => {
@@ -33,9 +35,11 @@ export const Modal: React.FC<ModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
+    <div className={`fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4 animate-fade-in ${
+      alignLeft ? 'bg-black/80 sm:right-1/2 sm:bg-transparent sm:pointer-events-none' : 'bg-black/80 backdrop-blur-sm'
+    }`}>
       <div
-        className={`w-full ${maxWidth} bg-[#12151B] border border-zinc-800 sm:rounded-2xl rounded-t-2xl shadow-2xl overflow-hidden max-h-[92vh] sm:max-h-[88vh] flex flex-col`}
+        className={`pointer-events-auto w-full ${maxWidth} bg-[#12151B] border border-zinc-800 sm:rounded-2xl rounded-t-2xl shadow-2xl overflow-hidden max-h-[92vh] sm:max-h-[88vh] flex flex-col`}
       >
         {/* Modal Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-800 bg-[#161B22]">

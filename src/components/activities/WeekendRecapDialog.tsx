@@ -9,9 +9,11 @@ import { getWeekendRecap } from '../../utils/weekendRecap';
 import { Modal } from '../common/Modal';
 import { ActivityVideo } from './ActivityVideo';
 
-function RunStats({ distance, duration, weightKg }: { distance: number; duration: number; weightKg: number }) {
-  const calories = distance * weightKg;
-  const showEnergy = Number.isFinite(calories) && calories > 0 && weightKg > 0 && distance > 0;
+const RECAP_WEIGHT_KG = 65;
+
+function RunStats({ distance, duration }: { distance: number; duration: number }) {
+  const calories = distance * RECAP_WEIGHT_KG;
+  const showEnergy = Number.isFinite(calories) && calories > 0 && distance > 0;
   // Approximate level-running energy cost: 1 kcal per kg per km.
   const bananaServings = Math.round(calories / 105 * 10) / 10;
   return (
@@ -37,7 +39,6 @@ export function WeekendRecapDialog({ activities, onClose }: { activities: Activi
   const [recap] = useState(() => getWeekendRecap(activities));
   const [scene, setScene] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [weight, setWeight] = useState('70');
   const { start, lastDay, runs, distanceKm, durationSeconds } = recap;
   const run = runs[scene];
   const insight = run ? generateActivityCoachInsight(run) : null;
@@ -55,17 +56,11 @@ export function WeekendRecapDialog({ activities, onClose }: { activities: Activi
   const button = 'inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-zinc-800 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40';
 
   return (
-    <Modal isOpen onClose={onClose} title="Week 1 highlights" subtitle={dateFormat.formatRange(start, lastDay)} maxWidth="max-w-2xl">
+    <Modal isOpen onClose={onClose} title="Week 1 highlights" subtitle={dateFormat.formatRange(start, lastDay)} maxWidth="max-w-none" alignLeft>
       {runs.length === 0 ? (
         <p className="text-sm text-zinc-300">There are no logged runs for December 1–6.</p>
       ) : (
         <>
-          <label className="flex flex-wrap items-center gap-2 text-xs text-zinc-300">
-            Weight for calorie estimate (kg)
-            <input type="number" min="1" step="any" inputMode="decimal" value={weight}
-              onChange={(event) => setWeight(event.target.value)}
-              className="w-20 rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-sm text-white" />
-          </label>
           {run ? (
             <section key={run.id} aria-label="Run in recap" className="space-y-3 rounded-xl border border-zinc-800 p-4">
               <header aria-live="polite">
@@ -73,7 +68,7 @@ export function WeekendRecapDialog({ activities, onClose }: { activities: Activi
                 <h4 className="mt-1 text-xl font-bold text-white">{(WORKOUT_TYPES[run.workoutType] ?? WORKOUT_TYPES.easy).label}</h4>
               </header>
               {run.videoUrl && <ActivityVideo url={run.videoUrl} initiallyShowPlayer autoPlay={playing} onEnded={() => setScene((current) => playing && current === scene ? current + 1 : current)} />}
-              <RunStats distance={run.distanceKm} duration={run.durationSeconds} weightKg={Number(weight)} />
+              <RunStats distance={run.distanceKm} duration={run.durationSeconds} />
               {insight && (
                 <aside aria-label="Coach Zenku comment" className="space-y-1 rounded-xl border border-[#CCFF00]/20 bg-[#CCFF00]/5 p-3">
                   <p className="flex items-center gap-1.5 text-xs font-semibold text-[#CCFF00]">
@@ -88,7 +83,7 @@ export function WeekendRecapDialog({ activities, onClose }: { activities: Activi
             <section aria-live="polite" className="space-y-3 rounded-xl border border-[#CCFF00]/25 p-4">
               <h4 className="text-xl font-bold text-white">Week 1 totals</h4>
               <p className="text-sm text-zinc-300">{runs.length} {runs.length === 1 ? 'run' : 'runs'} logged</p>
-              <RunStats distance={distanceKm} duration={durationSeconds} weightKg={Number(weight)} />
+              <RunStats distance={distanceKm} duration={durationSeconds} />
               {takeaway && (
                 <p className="text-sm text-zinc-300">
                   <strong className="text-[#CCFF00]">Coach’s note after the final run</strong>
